@@ -1,0 +1,68 @@
+![PhotoWright: a free, open-source Android app with no ads, no paywalls and no account. In development.](assets/banner.png)
+
+# PhotoWright
+
+A free, open-source photo editor for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
+
+> **Status: in development, version 0.0.1.** There is no release yet. The features below are the plan and may change before release.
+> To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
+
+PhotoWright is a photo editor for everyday edits: crop, fix, retouch, cut out and add text. Every tool is free and exports have no watermark.
+
+It's an alternative to apps like Photoshop Express, Picsart.
+
+## Planned features
+
+- Crop, rotate and straighten
+- Brightness, contrast and colour
+- Spot healing to remove small marks
+- Background removal that runs on the phone
+- Text, stickers and frames
+- Collages from several photos
+- Export at full size with no watermark
+
+## Permissions
+
+None in 0.0.1, and never internet access. Photos will come through Android's own photo picker, which needs no permission. Your original photo is never changed; edits are saved as a copy.
+
+## Requirements
+
+Android 9 or newer.
+
+## Build it yourself
+
+You need JDK 17 and the Android SDK (Android Studio includes both).
+The shared Plainwright code lives in the `common/` folder as a git submodule, so clone with `--recursive`:
+
+```
+git clone --recursive https://github.com/Plainwright/photowright.git
+cd photowright
+./gradlew assembleDebug
+```
+
+On Windows use `gradlew.bat assembleDebug`. The app is written to `app/build/outputs/apk/debug/`.
+If you cloned without `--recursive`, run `git submodule update --init` first.
+
+`./gradlew assembleRelease` builds the smaller release version. Without a signing key it makes an unsigned APK in
+`app/build/outputs/apk/release/`, which is how F-Droid builds it too. Signed releases use the project's own key, which
+is never in this repo: Gradle reads where it is and its passwords from four Gradle properties or environment
+variables, `PW_KEYSTORE_PATH` (the full path to the keystore file), `PW_KEYSTORE_PASS`, `PW_KEY_ALIAS` and `PW_KEY_PASS`.
+
+Every push and pull request is also built, tested and linted on GitHub Actions; the debug APK is attached to each run.
+Pushing a version tag such as `v0.1.0` drafts a GitHub release with the signed APK and its SHA-256 checksum.
+
+## What changed
+
+See [CHANGELOG.md](CHANGELOG.md). Each version lists what was added, changed and removed.
+
+## Guide
+
+What it is planned to do, step by step: [plainwright.app/guide#photowright](https://plainwright.app/guide#photowright)
+
+## Licence
+
+PhotoWright is free software under the [GNU General Public License v3.0](LICENSE).
+
+## Contact
+
+hello@plainwright.app

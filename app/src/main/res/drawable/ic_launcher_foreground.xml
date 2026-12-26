@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PhotoWright glyph from the Plainwright icon set, centred in the 108dp adaptive-icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="6" android:translateY="6">
+        <path
+            android:pathData="M28 26 L68 26 C68.796 26 69.561 26.152 70.296 26.457 C71.031 26.761 71.68 27.195 72.243 27.757 C72.805 28.32 73.239 28.969 73.543 29.704 C73.848 30.439 74 31.204 74 32 L74 64 C74 64.796 73.848 65.561 73.543 66.296 C73.239 67.031 72.805 67.68 72.243 68.243 C71.68 68.805 71.031 69.239 70.296 69.543 C69.561 69.848 68.796 70 68 70 L28 70 C27.204 70 26.439 69.848 25.704 69.543 C24.969 69.239 24.32 68.805 23.757 68.243 C23.195 67.68 22.761 67.031 22.457 66.296 C22.152 65.561 22 64.796 22 64 L22 32 C22 31.204 22.152 30.439 22.457 29.704 C22.761 28.969 23.195 28.32 23.757 27.757 C24.32 27.195 24.969 26.761 25.704 26.457 C26.439 26.152 27.204 26 28 26 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M28 64 L42 48 L52 58 L59 51 L70 64"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M65 40 C65 40.663 64.873 41.301 64.619 41.913 C64.366 42.526 64.004 43.067 63.536 43.536 C63.067 44.004 62.526 44.366 61.913 44.619 C61.301 44.873 60.663 45 60 45 C59.337 45 58.699 44.873 58.087 44.619 C57.474 44.366 56.933 44.004 56.464 43.536 C55.996 43.067 55.634 42.526 55.381 41.913 C55.127 41.301 55 40.663 55 40 C55 39.337 55.127 38.699 55.381 38.087 C55.634 37.474 55.996 36.933 56.464 36.464 C56.933 35.996 57.474 35.634 58.087 35.381 C58.699 35.127 59.337 35 60 35 C60.663 35 61.301 35.127 61.913 35.381 C62.526 35.634 63.067 35.996 63.536 36.464 C64.004 36.933 64.366 37.474 64.619 38.087 C64.873 38.699 65 39.337 65 40 Z"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>

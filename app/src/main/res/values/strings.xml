@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PhotoWright</string>
+    <string name="about">About</string>
+    <string name="empty_title">No photo open</string>
+    <string name="empty_body">Opening and editing photos arrives in the next versions. This is PhotoWright 0.0.1, the first build.</string>
+</resources>
