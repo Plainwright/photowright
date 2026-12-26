@@ -3,7 +3,7 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
-## [0.0.1] - Unreleased
+## [0.0.1] - 2026-12-26
 
 ### Added
 - App setup: Kotlin and Jetpack Compose, for Android 9 (API 28) and newer.
