@@ -19,9 +19,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,6 +94,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -203,11 +207,16 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
                     IconButton(onClick = model::redo, enabled = state.edits.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo)) }
                     IconButton(onClick = { model.share() }, enabled = !state.working) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
                     Box(Modifier.padding(horizontal = 8.dp)) {
-                        Button(onClick = { saving = true }, enabled = !state.working) { Text(stringResource(R.string.save_copy), fontWeight = FontWeight.Bold) }
+                        val save = { most: Int? ->
+                            side = most
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) model.save(most) else place.launch(Pictures.copyName(photo.name, type))
+                        }
+                        // Only sizes that are smaller than the photo is now; with none, there is nothing to ask.
                         val (_, _, w, h) = state.shape.pixels(photo.width, photo.height)
+                        val sides = SIDES.filter { it < maxOf(w, h) }
+                        Button(onClick = { if (sides.isEmpty()) save(null) else saving = true }, enabled = !state.working) { Text(stringResource(R.string.save_copy), fontWeight = FontWeight.Bold) }
                         DropdownMenu(saving, onDismissRequest = { saving = false }) {
-                            // Only sizes that are smaller than the photo is now.
-                            (listOf(null) + SIDES.filter { it < maxOf(w, h) }).forEach { most ->
+                            (listOf(null) + sides).forEach { most ->
                                 val scale = if (most == null) 1f else most.toFloat() / maxOf(w, h)
                                 DropdownMenuItem(
                                     text = {
@@ -218,8 +227,7 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
                                     },
                                     onClick = {
                                         saving = false
-                                        side = most
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) model.save(most) else place.launch(Pictures.copyName(photo.name, type))
+                                        save(most)
                                     },
                                 )
                             }
@@ -230,37 +238,42 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
         },
         snackbarHost = { SnackbarHost(bar) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF11100D))) {
-                val spoken = stringResource(R.string.photo_is, photo.name)
-                if (part == Part.CROP || part == Part.ROTATE) {
-                    CropView(photo, shape, state.tone, spoken, onChange = { model.change(it) })
-                    val size = shape.pixels(photo.width, photo.height)
-                    Note(stringResource(R.string.pixels, size[2], size[3]))
-                } else {
-                    ResultView(
-                        photo, shape, if (original) Tone() else state.tone, spoken,
-                        Modifier.pointerInput(photo) { detectTapGestures(onPress = { original = true; tryAwaitRelease(); original = false }) },
-                    )
-                    Note(stringResource(if (original) R.string.original else R.string.hold_for_original))
+        Split(
+            Modifier.fillMaxSize().padding(padding),
+            picture = {
+                Box(Modifier.fillMaxSize().background(Color(0xFF11100D))) {
+                    val spoken = stringResource(R.string.photo_is, photo.name)
+                    if (part == Part.CROP || part == Part.ROTATE) {
+                        CropView(photo, shape, state.tone, spoken, onChange = { model.change(it) })
+                        val size = shape.pixels(photo.width, photo.height)
+                        Note(stringResource(R.string.pixels, size[2], size[3]))
+                    } else {
+                        ResultView(
+                            photo, shape, if (original) Tone() else state.tone, spoken,
+                            Modifier.pointerInput(photo) { detectTapGestures(onPress = { original = true; tryAwaitRelease(); original = false }) },
+                        )
+                        Note(stringResource(if (original) R.string.original else R.string.hold_for_original))
+                    }
+                    if (state.working || state.opening) LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
                 }
-                if (state.working || state.opening) LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
-            }
-            PrimaryTabRow(selectedTabIndex = part.ordinal) {
-                Part.entries.forEach { Tab(part == it, onClick = { part = it }, text = { Text(stringResource(it.title), maxLines = 1) }) }
-            }
-            Box(Modifier.fillMaxWidth().height(if (part == Part.ADJUST) 216.dp else 168.dp), contentAlignment = Alignment.Center) {
-                when (part) {
-                    Part.FILTERS -> Filters(photo.preview, state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
-                    Part.ADJUST -> Knobs(state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
-                    Part.CROP -> Ratios(state.shape) { model.change(state.shape.held(it, photo.width, photo.height)) }
-                    Part.ROTATE -> Rotate(shape, onTilt = { tilting = it }, onTilted = {
-                        if (!tilting.isNaN()) model.change(state.shape.copy(tilt = tilting))
-                        tilting = Float.NaN
-                    }, onChange = { model.change(it) })
+            },
+            tools = { wide ->
+                PrimaryTabRow(selectedTabIndex = part.ordinal) {
+                    Part.entries.forEach { Tab(part == it, onClick = { part = it }, text = { Text(stringResource(it.title), maxLines = 1) }) }
                 }
-            }
-        }
+                Box(Modifier.fillMaxWidth().then(if (wide) Modifier.weight(1f) else Modifier.height(if (part == Part.ADJUST) 216.dp else 168.dp)), contentAlignment = Alignment.Center) {
+                    when (part) {
+                        Part.FILTERS -> Filters(photo.preview, state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
+                        Part.ADJUST -> Knobs(state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
+                        Part.CROP -> Ratios(state.shape) { model.change(state.shape.held(it, photo.width, photo.height)) }
+                        Part.ROTATE -> Rotate(shape, onTilt = { tilting = it }, onTilted = {
+                            if (!tilting.isNaN()) model.change(state.shape.copy(tilt = tilting))
+                            tilting = Float.NaN
+                        }, onChange = { model.change(it) })
+                    }
+                }
+            },
+        )
     }
     if (leaving) AlertDialog(
         onDismissRequest = { leaving = false },
@@ -269,6 +282,18 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
         confirmButton = { TextButton(onClick = { leaving = false; model.close() }) { Text(stringResource(R.string.leave)) } },
         dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.keep_editing)) } },
     )
+}
+
+/** The picture over its tools, or beside them when the phone lies on its side. */
+@Composable
+private fun Split(modifier: Modifier, picture: @Composable () -> Unit, tools: @Composable ColumnScope.(wide: Boolean) -> Unit) = BoxWithConstraints(modifier) {
+    if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxHeight()) { picture() }
+        Column(Modifier.width(minOf(400.dp, this@BoxWithConstraints.maxWidth * 0.48f)).fillMaxHeight()) { tools(true) }
+    } else Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) { picture() }
+        tools(false)
+    }
 }
 
 private val SIDES = listOf(2560, 1600, 1080)
@@ -327,7 +352,7 @@ private fun SliderRow(name: String, value: Int, least: Int, onMove: (Int) -> Uni
         val off = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
         Slider(
             value = value.toFloat(), onValueChange = { onMove(if (abs(it) < 2f) 0 else it.roundToInt()) }, onValueChangeFinished = onDone, valueRange = least.toFloat()..100f,
-            modifier = Modifier.weight(1f).semantics { contentDescription = name },
+            modifier = Modifier.weight(1f).semantics { contentDescription = name; stateDescription = "$value" },
             track = {
                 Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                     val y = size.height / 2

@@ -29,4 +29,5 @@ artwork, icons or text was copied from them, and nothing here may be. PhotoWrigh
 - **0.0.1:** the empty first version.
 - **0.0.2:** crop, straighten, turn, flip, undo and redo, and saving a copy at full size.
 - **0.0.3:** ten filters, six sliders for light and colour, and saving in a smaller size.
+- **0.0.4:** a layout for a phone on its side, and fixes.
 - **Not yet, still to come:** spot healing, cutting out the background on the phone, text, stickers and frames, and collages.

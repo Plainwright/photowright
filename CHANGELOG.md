@@ -3,6 +3,15 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
+## [0.0.4] - 2026-12-28
+
+### Fixed
+- With the phone on its side, the photo was squeezed into a strip. The tools now stand next to it.
+
+### Changed
+- Save copy only asks for a size when the photo is large enough for there to be a choice.
+- Screen readers say the number a slider stands at.
+
 ## [0.0.3] - 2026-12-27
 
 ### Added
