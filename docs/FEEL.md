@@ -1,0 +1,28 @@
+# How PhotoWright should feel
+
+PhotoWright replaces Photoshop Express and Picsart for people who want to fix a photo and be done. People who switch should feel at home on day one.
+
+This page is written **clean-room**. It describes how those apps behave and where their buttons sit, as anyone who uses them sees it. No
+artwork, icons or text was copied from them, and nothing here may be. PhotoWright uses its own icon and colours, and words things in its own voice.
+
+## What people already know (keep it)
+
+| Habit | Seen in | PhotoWright |
+|---|---|---|
+| The photo fills a dark screen, with the tools in a row below it | both | Same, in light and dark mode. **0.0.2** |
+| Undo and redo at the top, next to saving and sharing | both | Same. **0.0.2** |
+| A crop box with corners, sides and a grid of thirds, and shapes such as 1:1 and 16:9 in a row | both | Same, and the box keeps still under the finger. **0.0.2** |
+| Straighten with a slider, and turn and flip with buttons beside it | Photoshop Express | Same, by tenths of a degree, clicking onto level. **0.0.2** |
+
+## What people put up with (leave it out)
+
+- Crowns on half of the tools, trial offers and sale banners.
+- Watermarks, and smaller exports unless you pay.
+- An account and cloud storage for keeping your own pictures.
+- Feeds of other people's pictures, and generated ones.
+
+## Versions
+
+- **0.0.1:** the empty first version.
+- **0.0.2:** crop, straighten, turn, flip, undo and redo, and saving a copy at full size.
+- **Not yet, still to come:** brightness, contrast and colour, looks, spot healing, cutting out the background on the phone, text, stickers and frames, and collages.

@@ -2,6 +2,34 @@
 <resources>
     <string name="app_name">PhotoWright</string>
     <string name="about">About</string>
-    <string name="empty_title">No photo open</string>
-    <string name="empty_body">Opening and editing photos arrives in the next versions. This is PhotoWright 0.0.1, the first build.</string>
+    <string name="home_title">Which photo?</string>
+    <string name="home_body">Crop it, turn it or straighten it, and save a copy at full size. Your photo itself never changes.</string>
+    <string name="open_photo">Open a photo</string>
+    <string name="cant_open">This photo can\'t be opened.</string>
+
+    <string name="back">Back</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="share">Share</string>
+    <string name="save_copy">Save copy</string>
+    <string name="saved">Copy saved</string>
+    <string name="cant_save">The copy couldn\'t be saved. Is there enough free space?</string>
+    <string name="view">View</string>
+    <string name="photo_is">Photo %1$s</string>
+    <string name="pixels">%1$d × %2$d</string>
+
+    <string name="crop">Crop</string>
+    <string name="free">Free</string>
+    <string name="original">Original</string>
+    <string name="rotate">Rotate</string>
+    <string name="straighten">Straighten</string>
+    <string name="degrees">%1$.1f°</string>
+    <string name="turn">Rotate</string>
+    <string name="flip_across">Flip ↔</string>
+    <string name="flip_down">Flip ↕</string>
+
+    <string name="leave_title">Leave without saving?</string>
+    <string name="leave_body">Your changes will be lost. The photo itself stays as it is.</string>
+    <string name="leave">Leave</string>
+    <string name="keep_editing">Keep editing</string>
 </resources>
