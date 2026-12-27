@@ -2,6 +2,7 @@ package app.plainwright.photo.ui
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import androidx.core.net.toUri
@@ -13,8 +14,10 @@ import app.plainwright.photo.data.Opened
 import app.plainwright.photo.data.Pictures
 import app.plainwright.photo.image.render
 import app.plainwright.photo.model.Box
+import app.plainwright.photo.model.Edit
 import app.plainwright.photo.model.History
 import app.plainwright.photo.model.Shape
+import app.plainwright.photo.model.Tone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -25,17 +28,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.roundToInt
 
 /** What is on the screen. [saved] is the edit that was last saved, so leaving asks only when something would be lost. */
 data class EditorState(
     val photo: Opened? = null,
-    val shapes: History<Shape> = History(Shape()),
-    val saved: Shape = Shape(),
+    val edits: History<Edit> = History(Edit()),
+    /** The tone while a slider is held; null when none is. */
+    val live: Tone? = null,
+    val saved: Edit = Edit(),
     val opening: Boolean = false,
     val working: Boolean = false,
 ) {
-    val shape: Shape get() = shapes.now
-    val unsaved: Boolean get() = photo != null && shape != saved && !shape.untouched
+    val shape: Shape get() = edits.now.shape
+    val tone: Tone get() = live ?: edits.now.tone
+    val unsaved: Boolean get() = photo != null && edits.now != saved && !edits.now.untouched
 }
 
 sealed interface Event {
@@ -52,10 +59,10 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
 
     init {
         // Android may have closed the app in the background; the photo and the edit come back.
-        handle.get<String>(PHOTO)?.let { open(it.toUri(), handle.get<FloatArray>(SHAPE)?.let(::unpack)) }
+        handle.get<String>(PHOTO)?.let { open(it.toUri(), handle.get<FloatArray>(SHAPE)?.let { Edit(unpack(it), Tone.unpack(handle.get<IntArray>(TONE) ?: IntArray(0))) }) }
     }
 
-    fun open(uri: Uri, shape: Shape? = null) {
+    fun open(uri: Uri, edit: Edit? = null) {
         opening?.cancel()
         opening = viewModelScope.launch {
             flow.update { it.copy(opening = true) }
@@ -65,7 +72,7 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
                 channel.send(Event.Message(R.string.cant_open))
             } else {
                 handle[PHOTO] = uri.toString()
-                flow.value = EditorState(photo, History(shape ?: Shape()))
+                flow.value = EditorState(photo, History(edit ?: Edit()))
                 remember()
             }
         }
@@ -75,52 +82,62 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
         opening?.cancel()
         handle.remove<String>(PHOTO)
         handle.remove<FloatArray>(SHAPE)
+        handle.remove<IntArray>(TONE)
         flow.value = EditorState()
     }
 
     /** One finished change: a button, or a finger that let go. */
-    fun change(shape: Shape) {
-        flow.update { it.copy(shapes = it.shapes.then(shape)) }
+    fun change(shape: Shape) = change(flow.value.edits.now.copy(shape = shape))
+
+    fun change(tone: Tone) = change(flow.value.edits.now.copy(tone = tone))
+
+    private fun change(edit: Edit) {
+        flow.update { it.copy(edits = it.edits.then(edit), live = null) }
         remember()
     }
 
-    fun undo() { flow.update { it.copy(shapes = it.shapes.undo()) }; remember() }
+    /** A slider being moved. */
+    fun live(tone: Tone) = flow.update { it.copy(live = tone) }
 
-    fun redo() { flow.update { it.copy(shapes = it.shapes.redo()) }; remember() }
+    fun undo() { flow.update { it.copy(edits = it.edits.undo()) }; remember() }
 
-    /** Saves a copy: to the gallery, or to [to] where Android has no gallery folder for apps yet. */
-    fun save(to: Uri? = null) = work { photo, shape ->
-        val uri = withPicture(photo, shape) { picture ->
+    fun redo() { flow.update { it.copy(edits = it.edits.redo()) }; remember() }
+
+    /** Saves a copy, its longer side at most [side]: to the gallery, or to [to] where Android has no gallery folder for apps yet. */
+    fun save(side: Int? = null, to: Uri? = null) = work { photo, edit ->
+        val uri = withPicture(photo, edit, side) { picture ->
             if (to != null) to.also { Pictures.write(app, picture, it) }
             else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Pictures.saveToGallery(app, picture, photo.name)
             else throw IOException("Needs a place")
         }
-        if (uri != null) flow.update { it.copy(saved = shape) }
+        if (uri != null) flow.update { it.copy(saved = edit) }
         channel.send(if (uri != null) Event.Message(R.string.saved, uri) else Event.Message(R.string.cant_save))
     }
 
-    fun share() = work { photo, shape ->
-        val intent = withPicture(photo, shape) { Pictures.share(app, it, photo.name) }
+    fun share() = work { photo, edit ->
+        val intent = withPicture(photo, edit, null) { Pictures.share(app, it, photo.name) }
         channel.send(if (intent != null) Event.Share(intent) else Event.Message(R.string.cant_save))
     }
 
-    private fun work(block: suspend (Opened, Shape) -> Unit) {
+    private fun work(block: suspend (Opened, Edit) -> Unit) {
         val now = flow.value
         val photo = now.photo ?: return
         if (now.working) return
         flow.update { it.copy(working = true) }
         viewModelScope.launch {
             try {
-                block(photo, now.shape)
+                block(photo, now.edits.now)
             } finally {
                 flow.update { it.copy(working = false) }
             }
         }
     }
 
-    private suspend fun <T> withPicture(photo: Opened, shape: Shape, use: (android.graphics.Bitmap) -> T): T? = attempt {
-        val full = Pictures.full(app, photo.uri)
-        val picture = render(full, shape)
+    private suspend fun <T> withPicture(photo: Opened, edit: Edit, side: Int?, use: (Bitmap) -> T): T? = attempt {
+        // Read smaller to begin with, which is quicker and sharper than shrinking what comes out.
+        val (_, _, w, h) = edit.shape.pixels(photo.width, photo.height)
+        val full = Pictures.full(app, photo.uri, side?.let { (it.toFloat() / maxOf(w, h) * maxOf(photo.width, photo.height)).roundToInt() })
+        val picture = render(full, edit)
         if (picture !== full) full.recycle()
         try {
             use(picture)
@@ -143,6 +160,7 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
 
     private fun remember() {
         handle[SHAPE] = pack(flow.value.shape)
+        handle[TONE] = flow.value.edits.now.tone.pack()
     }
 
     private fun pack(s: Shape) = floatArrayOf(s.turns.toFloat(), if (s.mirrored) 1f else 0f, s.tilt, s.crop.left, s.crop.top, s.crop.right, s.crop.bottom, s.ratio ?: Float.NaN)
@@ -152,6 +170,7 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
     private companion object {
         const val PHOTO = "photo"
         const val SHAPE = "shape"
+        const val TONE = "tone"
 
         /** The longer side of the copy on the screen: sharp on any phone, and quick to draw. */
         const val PREVIEW = 2048

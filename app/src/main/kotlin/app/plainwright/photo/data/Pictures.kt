@@ -32,14 +32,18 @@ object Pictures {
         var full = Size(1, 1)
         val preview = decode(context.contentResolver, uri) { decoder, size ->
             full = size
-            val scale = side.toFloat() / maxOf(size.width, size.height)
-            if (scale < 1) decoder.setTargetSize((size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1))
+            shrink(decoder, size, side)
         }
         return Opened(uri, name(context.contentResolver, uri), full.width, full.height, preview)
     }
 
-    /** The whole photo, at its full size. */
-    fun full(context: Context, uri: Uri): Bitmap = decode(context.contentResolver, uri) { _, _ -> }
+    /** The whole photo, at its full size, or with its longer side at most [side]. */
+    fun full(context: Context, uri: Uri, side: Int? = null): Bitmap = decode(context.contentResolver, uri) { decoder, size -> if (side != null) shrink(decoder, size, side) }
+
+    private fun shrink(decoder: ImageDecoder, size: Size, side: Int) {
+        val scale = side.toFloat() / maxOf(size.width, size.height)
+        if (scale < 1) decoder.setTargetSize((size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1))
+    }
 
     /** Decodes upright: Android turns the picture the way the camera was held. */
     private fun decode(resolver: ContentResolver, uri: Uri, size: (ImageDecoder, Size) -> Unit): Bitmap = try {

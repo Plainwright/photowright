@@ -2,25 +2,38 @@ package app.plainwright.photo.ui
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Redo
@@ -32,6 +45,8 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -53,28 +68,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.plainwright.photo.R
 import app.plainwright.photo.data.Pictures
+import app.plainwright.photo.model.Filter
+import app.plainwright.photo.model.Knob
 import app.plainwright.photo.model.Shape
+import app.plainwright.photo.model.Tone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -148,32 +175,56 @@ private val RATIOS = listOf(
     Ratio(null, "2:3", 2 / 3f), Ratio(null, "3:2", 3 / 2f), Ratio(null, "5:4", 5 / 4f),
 )
 
+private enum class Part(val title: Int) { FILTERS(R.string.filters), ADJUST(R.string.adjust), CROP(R.string.crop), ROTATE(R.string.rotate) }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHostState) {
     val photo = state.photo ?: return
     var leaving by rememberSaveable { mutableStateOf(false) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var part by rememberSaveable { mutableStateOf(Part.FILTERS) }
+    var original by remember(photo) { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var side by rememberSaveable { mutableStateOf<Int?>(null) }
     // The tilt under the finger; NaN when the slider is at rest.
     var tilting by remember(photo) { mutableFloatStateOf(Float.NaN) }
     val shape = if (tilting.isNaN()) state.shape else state.shape.copy(tilt = tilting)
     val leave = { if (state.unsaved) leaving = true else model.close() }
     BackHandler(onBack = leave)
     val type = Pictures.type(photo.preview)
-    val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type)) { uri -> uri?.let { model.save(it) } }
+    val place = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(type)) { uri -> uri?.let { model.save(side, it) } }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = { IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 actions = {
-                    IconButton(onClick = model::undo, enabled = state.shapes.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo)) }
-                    IconButton(onClick = model::redo, enabled = state.shapes.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo)) }
+                    IconButton(onClick = model::undo, enabled = state.edits.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo)) }
+                    IconButton(onClick = model::redo, enabled = state.edits.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo)) }
                     IconButton(onClick = { model.share() }, enabled = !state.working) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
-                    Button(
-                        onClick = { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) model.save() else place.launch(Pictures.copyName(photo.name, type)) },
-                        enabled = !state.working, modifier = Modifier.padding(horizontal = 8.dp),
-                    ) { Text(stringResource(R.string.save_copy), fontWeight = FontWeight.Bold) }
+                    Box(Modifier.padding(horizontal = 8.dp)) {
+                        Button(onClick = { saving = true }, enabled = !state.working) { Text(stringResource(R.string.save_copy), fontWeight = FontWeight.Bold) }
+                        val (_, _, w, h) = state.shape.pixels(photo.width, photo.height)
+                        DropdownMenu(saving, onDismissRequest = { saving = false }) {
+                            // Only sizes that are smaller than the photo is now.
+                            (listOf(null) + SIDES.filter { it < maxOf(w, h) }).forEach { most ->
+                                val scale = if (most == null) 1f else most.toFloat() / maxOf(w, h)
+                                DropdownMenuItem(
+                                    text = {
+                                        Column(Modifier.padding(vertical = 4.dp)) {
+                                            Text(stringResource(NAMES_OF_SIDES.getValue(most)), fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.pixels, (w * scale).roundToInt(), (h * scale).roundToInt()), style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    },
+                                    onClick = {
+                                        saving = false
+                                        side = most
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) model.save(most) else place.launch(Pictures.copyName(photo.name, type))
+                                    },
+                                )
+                            }
+                        }
+                    }
                 },
             )
         },
@@ -181,24 +232,33 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF11100D))) {
-                CropView(photo, shape, stringResource(R.string.photo_is, photo.name), model::change)
-                val size = shape.pixels(photo.width, photo.height)
-                Text(
-                    stringResource(R.string.pixels, size[2], size[3]),
-                    Modifier.align(Alignment.BottomCenter).padding(2.dp), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall,
-                )
+                val spoken = stringResource(R.string.photo_is, photo.name)
+                if (part == Part.CROP || part == Part.ROTATE) {
+                    CropView(photo, shape, state.tone, spoken, onChange = { model.change(it) })
+                    val size = shape.pixels(photo.width, photo.height)
+                    Note(stringResource(R.string.pixels, size[2], size[3]))
+                } else {
+                    ResultView(
+                        photo, shape, if (original) Tone() else state.tone, spoken,
+                        Modifier.pointerInput(photo) { detectTapGestures(onPress = { original = true; tryAwaitRelease(); original = false }) },
+                    )
+                    Note(stringResource(if (original) R.string.original else R.string.hold_for_original))
+                }
                 if (state.working || state.opening) LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
             }
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.crop)) })
-                Tab(tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.rotate)) })
+            PrimaryTabRow(selectedTabIndex = part.ordinal) {
+                Part.entries.forEach { Tab(part == it, onClick = { part = it }, text = { Text(stringResource(it.title), maxLines = 1) }) }
             }
-            Box(Modifier.fillMaxWidth().height(132.dp), contentAlignment = Alignment.Center) {
-                if (tab == 0) Ratios(state.shape) { model.change(state.shape.held(it, photo.width, photo.height)) }
-                else Rotate(shape, onTilt = { tilting = it }, onTilted = {
-                    if (!tilting.isNaN()) model.change(state.shape.copy(tilt = tilting))
-                    tilting = Float.NaN
-                }, onChange = model::change)
+            Box(Modifier.fillMaxWidth().height(if (part == Part.ADJUST) 216.dp else 168.dp), contentAlignment = Alignment.Center) {
+                when (part) {
+                    Part.FILTERS -> Filters(photo.preview, state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
+                    Part.ADJUST -> Knobs(state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
+                    Part.CROP -> Ratios(state.shape) { model.change(state.shape.held(it, photo.width, photo.height)) }
+                    Part.ROTATE -> Rotate(shape, onTilt = { tilting = it }, onTilted = {
+                        if (!tilting.isNaN()) model.change(state.shape.copy(tilt = tilting))
+                        tilting = Float.NaN
+                    }, onChange = { model.change(it) })
+                }
             }
         }
     }
@@ -210,6 +270,87 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
         dismissButton = { TextButton(onClick = { leaving = false }) { Text(stringResource(R.string.keep_editing)) } },
     )
 }
+
+private val SIDES = listOf(2560, 1600, 1080)
+private val NAMES_OF_SIDES = mapOf(null to R.string.full_size, 2560 to R.string.large, 1600 to R.string.medium, 1080 to R.string.small)
+
+@Composable
+private fun BoxScope.Note(text: String) = Text(
+    text, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).background(Color.Black.copy(alpha = 0.45f), MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 1.dp),
+    color = Color.White, style = MaterialTheme.typography.labelSmall,
+)
+
+/** The photo in every filter, small, and how strong the chosen one is. */
+@Composable
+private fun Filters(photo: Bitmap, tone: Tone, onLive: (Tone) -> Unit, onChange: (Tone) -> Unit, latest: () -> Tone) {
+    val small = remember(photo) {
+        val k = 200f / minOf(photo.width, photo.height)
+        photo.scale((photo.width * k).roundToInt().coerceAtLeast(1), (photo.height * k).roundToInt().coerceAtLeast(1)).asImageBitmap()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(Filter.entries) { filter ->
+                val on = tone.filter == filter
+                val look = remember(filter) { Tone().with(filter).table()?.let { ColorFilter.colorMatrix(ColorMatrix(it)) } }
+                Column(Modifier.width(76.dp).clip(MaterialTheme.shapes.small).clickable { onChange(tone.with(filter)) }.semantics { selected = on }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        small, null, contentScale = ContentScale.Crop, colorFilter = look,
+                        modifier = Modifier.size(76.dp).clip(MaterialTheme.shapes.small).border(if (on) 3.dp else 0.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small),
+                    )
+                    Text(stringResource(FILTERS.getValue(filter)), Modifier.padding(vertical = 4.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp)) {
+            if (tone.filter != Filter.NONE) SliderRow(stringResource(R.string.strength), tone.strength, 0, onMove = { onLive(tone.strong(it)) }, onDone = { onChange(latest()) }, onReset = { onChange(tone.strong(100)) })
+        }
+    }
+}
+
+@Composable
+private fun Knobs(tone: Tone, onLive: (Tone) -> Unit, onChange: (Tone) -> Unit, latest: () -> Tone) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Knob.entries.forEach { knob ->
+            SliderRow(stringResource(KNOBS.getValue(knob)), tone[knob], knob.least, onMove = { onLive(tone.with(knob, it)) }, onDone = { onChange(latest()) }, onReset = { onChange(tone.with(knob, 0)) })
+        }
+        TextButton(onClick = { onChange(tone.plain) }, enabled = tone != tone.plain) { Text(stringResource(R.string.reset)) }
+    }
+}
+
+/** A name, a track that fills from 0, and a number that sets it back when tapped. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SliderRow(name: String, value: Int, least: Int, onMove: (Int) -> Unit, onDone: () -> Unit, onReset: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        val on = MaterialTheme.colorScheme.primary
+        val off = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+        Slider(
+            value = value.toFloat(), onValueChange = { onMove(if (abs(it) < 2f) 0 else it.roundToInt()) }, onValueChangeFinished = onDone, valueRange = least.toFloat()..100f,
+            modifier = Modifier.weight(1f).semantics { contentDescription = name },
+            track = {
+                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                    val y = size.height / 2
+                    val at = { v: Int -> size.width * (v - least) / (100 - least) }
+                    drawLine(off, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+                    drawLine(on, Offset(at(0), y), Offset(at(value), y), size.height)
+                }
+            },
+        )
+        val spoken = stringResource(R.string.set_back, name)
+        TextButton(onClick = onReset, modifier = Modifier.width(68.dp).semantics { contentDescription = "$value, $spoken" }) { Text(if (value > 0 && least < 0) "+$value" else "$value", maxLines = 1) }
+    }
+}
+
+private val FILTERS = mapOf(
+    Filter.NONE to R.string.original, Filter.VIVID to R.string.vivid, Filter.BRIGHT to R.string.bright, Filter.WARM to R.string.warm, Filter.COOL to R.string.cool,
+    Filter.FILM to R.string.film, Filter.FADED to R.string.faded, Filter.ROSE to R.string.rose, Filter.GREY to R.string.grey, Filter.NOIR to R.string.noir, Filter.SEPIA to R.string.sepia,
+)
+
+private val KNOBS = mapOf(
+    Knob.BRIGHTNESS to R.string.brightness, Knob.CONTRAST to R.string.contrast, Knob.COLOUR to R.string.colour,
+    Knob.WARMTH to R.string.warmth, Knob.FADE to R.string.fade, Knob.VIGNETTE to R.string.vignette,
+)
 
 @Composable
 private fun Ratios(shape: Shape, onPick: (Float?) -> Unit) {

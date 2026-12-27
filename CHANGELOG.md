@@ -3,6 +3,17 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
+## [0.0.3] - 2026-12-27
+
+### Added
+- Ten filters, each shown on your own photo, with a slider for how strong it is.
+- Adjust: brightness, contrast, colour, warmth, fade and vignette.
+- Hold the photo to see it as it was.
+- Save copy asks for a size: full, or smaller for sending, with the pixels it will have.
+
+### Permissions
+- None, as before.
+
 ## [0.0.2] - 2026-12-27
 
 ### Added

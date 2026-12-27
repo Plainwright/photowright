@@ -3,7 +3,7 @@
     <string name="app_name">PhotoWright</string>
     <string name="about">About</string>
     <string name="home_title">Which photo?</string>
-    <string name="home_body">Crop it, turn it or straighten it, and save a copy at full size. Your photo itself never changes.</string>
+    <string name="home_body">Crop it, straighten it, give it a filter, and save a copy at any size. Your photo itself never changes.</string>
     <string name="open_photo">Open a photo</string>
     <string name="cant_open">This photo can\'t be opened.</string>
 
@@ -17,6 +17,33 @@
     <string name="view">View</string>
     <string name="photo_is">Photo %1$s</string>
     <string name="pixels">%1$d × %2$d</string>
+
+    <string name="filters">Filters</string>
+    <string name="vivid">Vivid</string>
+    <string name="bright">Bright</string>
+    <string name="warm">Warm</string>
+    <string name="cool">Cool</string>
+    <string name="film">Film</string>
+    <string name="faded">Faded</string>
+    <string name="rose">Rose</string>
+    <string name="grey">Grey</string>
+    <string name="noir">Noir</string>
+    <string name="sepia">Sepia</string>
+    <string name="strength">Strength</string>
+    <string name="adjust">Adjust</string>
+    <string name="brightness">Brightness</string>
+    <string name="contrast">Contrast</string>
+    <string name="colour">Colour</string>
+    <string name="warmth">Warmth</string>
+    <string name="fade">Fade</string>
+    <string name="vignette">Vignette</string>
+    <string name="reset">Reset</string>
+    <string name="set_back">Set %1$s back</string>
+    <string name="hold_for_original">Hold to see the original</string>
+    <string name="full_size">Full size</string>
+    <string name="large">Large</string>
+    <string name="medium">Medium</string>
+    <string name="small">Small</string>
 
     <string name="crop">Crop</string>
     <string name="free">Free</string>
