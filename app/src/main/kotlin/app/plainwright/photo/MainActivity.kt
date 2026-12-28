@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,9 @@ import app.plainwright.photo.ui.PhotoScreen
 /** PhotoWright's colour: blue, with ink text on top of it. */
 val PhotoBlue = Color(0xFF0284C7)
 
+/** A lighter one for dark mode, where the other is hard to read as text. */
+val PhotoBlueInTheDark = Color(0xFF38B6F5)
+
 class MainActivity : ComponentActivity() {
     private val model: EditorViewModel by viewModels()
 
@@ -31,7 +35,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) take(intent)
         setContent {
-            PlainwrightTheme(accent = PhotoBlue, onAccent = PlainwrightColors.Ink) {
+            PlainwrightTheme(accent = if (isSystemInDarkTheme()) PhotoBlueInTheDark else PhotoBlue, onAccent = PlainwrightColors.Ink) {
                 var showAbout by rememberSaveable { mutableStateOf(false) }
                 if (showAbout) {
                     BackHandler { showAbout = false }
@@ -62,6 +66,6 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         // Only what another app hands over: a file path could point into this app's own folder.
-        if (uri?.scheme == "content") model.open(uri)
+        if (uri?.scheme == "content") model.open(uri, outside = true)
     }
 }

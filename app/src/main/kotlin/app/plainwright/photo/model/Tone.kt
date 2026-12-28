@@ -66,11 +66,6 @@ data class Tone private constructor(val filter: Filter, val strength: Int, priva
     }
 }
 
-/** Everything done to a photo. */
-data class Edit(val shape: Shape = Shape(), val tone: Tone = Tone()) {
-    val untouched: Boolean get() = shape.untouched && tone.untouched
-}
-
 /** What a table makes of one colour, for the tests: red, green and blue from 0 to 255. */
 internal fun FloatArray.on(r: Float, g: Float, b: Float): List<Float> = (0..2).map { (this[it * 5] * r + this[it * 5 + 1] * g + this[it * 5 + 2] * b + this[it * 5 + 4]).coerceIn(0f, 255f) }
 
