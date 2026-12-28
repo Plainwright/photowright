@@ -259,9 +259,9 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
             },
             tools = { wide ->
                 PrimaryTabRow(selectedTabIndex = part.ordinal) {
-                    Part.entries.forEach { Tab(part == it, onClick = { part = it }, text = { Text(stringResource(it.title), maxLines = 1) }) }
+                    Part.entries.forEach { Tab(part == it, onClick = { part = it }, selectedContentColor = MaterialTheme.colorScheme.onSurface, unselectedContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), text = { Text(stringResource(it.title), maxLines = 1) }) }
                 }
-                Box(Modifier.fillMaxWidth().then(if (wide) Modifier.weight(1f) else Modifier.height(if (part == Part.ADJUST) 216.dp else 168.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().then(if (wide) Modifier.weight(1f) else Modifier.height(216.dp)), contentAlignment = Alignment.Center) {
                     when (part) {
                         Part.FILTERS -> Filters(photo.preview, state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
                         Part.ADJUST -> Knobs(state.tone, onLive = model::live, onChange = { model.change(it) }, latest = { model.state.value.tone })
@@ -342,25 +342,29 @@ private fun Knobs(tone: Tone, onLive: (Tone) -> Unit, onChange: (Tone) -> Unit, 
     }
 }
 
+/** A track that fills from 0, wherever that lies on it. */
+@Composable
+private fun Track(value: Float, least: Float, most: Float) {
+    val on = MaterialTheme.colorScheme.primary
+    val off = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        val y = size.height / 2
+        val at = { v: Float -> size.width * (v - least) / (most - least) }
+        drawLine(off, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+        drawLine(on, Offset(at(0f), y), Offset(at(value), y), size.height)
+    }
+}
+
 /** A name, a track that fills from 0, and a number that sets it back when tapped. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SliderRow(name: String, value: Int, least: Int, onMove: (Int) -> Unit, onDone: () -> Unit, onReset: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.width(96.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-        val on = MaterialTheme.colorScheme.primary
-        val off = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
         Slider(
             value = value.toFloat(), onValueChange = { onMove(if (abs(it) < 2f) 0 else it.roundToInt()) }, onValueChangeFinished = onDone, valueRange = least.toFloat()..100f,
             modifier = Modifier.weight(1f).semantics { contentDescription = name; stateDescription = "$value" },
-            track = {
-                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-                    val y = size.height / 2
-                    val at = { v: Int -> size.width * (v - least) / (100 - least) }
-                    drawLine(off, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
-                    drawLine(on, Offset(at(0), y), Offset(at(value), y), size.height)
-                }
-            },
+            track = { Track(value.toFloat(), least.toFloat(), 100f) },
         )
         val spoken = stringResource(R.string.set_back, name)
         TextButton(onClick = onReset, modifier = Modifier.width(68.dp).semantics { contentDescription = "$value, $spoken" }) { Text(if (value > 0 && least < 0) "+$value" else "$value", maxLines = 1) }
@@ -387,6 +391,7 @@ private fun Ratios(shape: Shape, onPick: (Float?) -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Rotate(shape: Shape, onTilt: (Float) -> Unit, onTilted: () -> Unit, onChange: (Shape) -> Unit) {
     Column(Modifier.widthIn(max = 560.dp).padding(horizontal = 16.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -396,6 +401,7 @@ private fun Rotate(shape: Shape, onTilt: (Float) -> Unit, onTilted: () -> Unit, 
                 // Sticks to level, and moves by tenths of a degree.
                 value = shape.tilt, onValueChange = { onTilt(if (abs(it) < 0.4f) 0f else (it * 10).roundToInt() / 10f) }, onValueChangeFinished = onTilted,
                 valueRange = -Shape.MAX_TILT..Shape.MAX_TILT, modifier = Modifier.weight(1f).semantics { contentDescription = name },
+                track = { Track(shape.tilt, -Shape.MAX_TILT, Shape.MAX_TILT) },
             )
             TextButton(onClick = { onChange(shape.copy(tilt = 0f)) }, enabled = shape.tilt != 0f, modifier = Modifier.widthIn(min = 76.dp)) {
                 Text(stringResource(R.string.degrees, shape.tilt))

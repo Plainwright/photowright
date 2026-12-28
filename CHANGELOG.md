@@ -9,6 +9,8 @@ Versions follow major.minor.patch.
 - With the phone on its side, the photo was squeezed into a strip. The tools now stand next to it.
 
 ### Changed
+- The tabs stay where they are when you go from one to the next, and are easier to read.
+- The slider for straightening fills from the middle.
 - Save copy only asks for a size when the photo is large enough for there to be a choice.
 - Screen readers say the number a slider stands at.
 
