@@ -59,4 +59,9 @@
     <string name="leave_body">Your changes will be lost. The photo itself stays as it is.</string>
     <string name="leave">Leave</string>
     <string name="keep_editing">Keep editing</string>
+    <string name="own_size">Your own size</string>
+    <string name="width">Width in pixels</string>
+    <string name="width_range">From %1$d to %2$d</string>
+    <string name="done">Done</string>
+    <string name="cancel">Cancel</string>
 </resources>
