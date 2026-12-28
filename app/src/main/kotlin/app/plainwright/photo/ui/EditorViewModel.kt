@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -18,6 +19,9 @@ import app.plainwright.photo.model.Edit
 import app.plainwright.photo.model.History
 import app.plainwright.photo.model.Shape
 import app.plainwright.photo.model.Tone
+import app.plainwright.photo.model.sized
+import java.io.IOException
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -27,8 +31,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import kotlin.math.roundToInt
 
 /** What is on the screen. [saved] is the edit that was last saved, so leaving asks only when something would be lost. */
 data class EditorState(
@@ -114,8 +116,9 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
         channel.send(if (uri != null) Event.Message(R.string.saved, uri) else Event.Message(R.string.cant_save))
     }
 
-    fun share() = work { photo, edit ->
-        val intent = withPicture(photo, edit, null) { Pictures.share(app, it, photo.name) }
+    /** Hands a copy to another app, its longer side at most [side]. */
+    fun share(side: Int? = null) = work { photo, edit ->
+        val intent = withPicture(photo, edit, side) { Pictures.share(app, it, photo.name) }
         channel.send(if (intent != null) Event.Share(intent) else Event.Message(R.string.cant_save))
     }
 
@@ -136,9 +139,12 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
     private suspend fun <T> withPicture(photo: Opened, edit: Edit, side: Int?, use: (Bitmap) -> T): T? = attempt {
         // Read smaller to begin with, which is quicker and sharper than shrinking what comes out.
         val (_, _, w, h) = edit.shape.pixels(photo.width, photo.height)
-        val full = Pictures.full(app, photo.uri, side?.let { (it.toFloat() / maxOf(w, h) * maxOf(photo.width, photo.height)).roundToInt() })
-        val picture = render(full, edit)
-        if (picture !== full) full.recycle()
+        val (wide, high) = sized(w, h, side)
+        val full = Pictures.full(app, photo.uri, side?.let { (maxOf(wide, high).toFloat() / maxOf(w, h) * maxOf(photo.width, photo.height)).roundToInt() })
+        val made = render(full, edit)
+        if (made !== full) full.recycle()
+        // Rounding can leave it a pixel off.
+        val picture = if (made.width == wide && made.height == high) made else made.scale(wide, high).also { made.recycle() }
         try {
             use(picture)
         } finally {

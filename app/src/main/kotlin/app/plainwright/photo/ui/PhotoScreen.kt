@@ -48,8 +48,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -105,6 +103,7 @@ import app.plainwright.photo.data.Pictures
 import app.plainwright.photo.model.Filter
 import app.plainwright.photo.model.Knob
 import app.plainwright.photo.model.Shape
+import app.plainwright.photo.model.Side
 import app.plainwright.photo.model.Tone
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -188,6 +187,7 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
     var leaving by rememberSaveable { mutableStateOf(false) }
     var part by rememberSaveable { mutableStateOf(Part.FILTERS) }
     var original by remember(photo) { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var side by rememberSaveable { mutableStateOf<Int?>(null) }
     // The tilt under the finger; NaN when the slider is at rest.
@@ -205,33 +205,20 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
                 actions = {
                     IconButton(onClick = model::undo, enabled = state.edits.canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.undo)) }
                     IconButton(onClick = model::redo, enabled = state.edits.canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.redo)) }
-                    IconButton(onClick = { model.share() }, enabled = !state.working) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
+                    val (_, _, w, h) = state.shape.pixels(photo.width, photo.height)
+                    // With no smaller size to offer, there is nothing to ask.
+                    val ask = Side.entries.any { it.most < maxOf(w, h) }
+                    Box {
+                        IconButton(onClick = { if (ask) sharing = true else model.share(null) }, enabled = !state.working) { Icon(Icons.Outlined.Share, stringResource(R.string.share)) }
+                        SizeMenu(sharing, w, h, onClose = { sharing = false }) { model.share(it) }
+                    }
                     Box(Modifier.padding(horizontal = 8.dp)) {
                         val save = { most: Int? ->
                             side = most
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) model.save(most) else place.launch(Pictures.copyName(photo.name, type))
                         }
-                        // Only sizes that are smaller than the photo is now; with none, there is nothing to ask.
-                        val (_, _, w, h) = state.shape.pixels(photo.width, photo.height)
-                        val sides = SIDES.filter { it < maxOf(w, h) }
-                        Button(onClick = { if (sides.isEmpty()) save(null) else saving = true }, enabled = !state.working) { Text(stringResource(R.string.save_copy), fontWeight = FontWeight.Bold) }
-                        DropdownMenu(saving, onDismissRequest = { saving = false }) {
-                            (listOf(null) + sides).forEach { most ->
-                                val scale = if (most == null) 1f else most.toFloat() / maxOf(w, h)
-                                DropdownMenuItem(
-                                    text = {
-                                        Column(Modifier.padding(vertical = 4.dp)) {
-                                            Text(stringResource(NAMES_OF_SIDES.getValue(most)), fontWeight = FontWeight.Bold)
-                                            Text(stringResource(R.string.pixels, (w * scale).roundToInt(), (h * scale).roundToInt()), style = MaterialTheme.typography.bodySmall)
-                                        }
-                                    },
-                                    onClick = {
-                                        saving = false
-                                        save(most)
-                                    },
-                                )
-                            }
-                        }
+                        Button(onClick = { if (ask) saving = true else save(null) }, enabled = !state.working) { Text(stringResource(R.string.save_copy), fontWeight = FontWeight.Bold) }
+                        SizeMenu(saving, w, h, onClose = { saving = false }, onPick = save)
                     }
                 },
             )
@@ -295,9 +282,6 @@ private fun Split(modifier: Modifier, picture: @Composable () -> Unit, tools: @C
         tools(false)
     }
 }
-
-private val SIDES = listOf(2560, 1600, 1080)
-private val NAMES_OF_SIDES = mapOf(null to R.string.full_size, 2560 to R.string.large, 1600 to R.string.medium, 1080 to R.string.small)
 
 @Composable
 private fun BoxScope.Note(text: String) = Text(

@@ -3,6 +3,15 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
+## [0.0.5] - 2026-12-28
+
+### Added
+- Share asks for a size, as Save copy does.
+- A size of your own: type the width, and the height follows.
+
+### Permissions
+- None, as before.
+
 ## [0.0.4] - 2026-12-28
 
 ### Fixed
