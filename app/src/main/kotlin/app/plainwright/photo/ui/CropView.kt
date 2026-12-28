@@ -1,5 +1,6 @@
 package app.plainwright.photo.ui
 
+import android.graphics.RectF
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -26,9 +27,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.plainwright.photo.data.Opened
 import app.plainwright.photo.image.matrix
+import app.plainwright.photo.image.paint
+import app.plainwright.photo.image.vignette
 import app.plainwright.photo.model.Box
 import app.plainwright.photo.model.Grip
 import app.plainwright.photo.model.Shape
+import app.plainwright.photo.model.Tone
 import app.plainwright.photo.model.dragged
 import kotlin.math.abs
 import kotlin.math.min
@@ -38,12 +42,12 @@ import kotlin.math.min
  * what is cut away stays visible, darker. [onChange] comes once per drag, when the finger lets go.
  */
 @Composable
-fun CropView(photo: Opened, shape: Shape, description: String, onChange: (Shape) -> Unit, modifier: Modifier = Modifier) {
+fun CropView(photo: Opened, shape: Shape, tone: Tone, description: String, onChange: (Shape) -> Unit, modifier: Modifier = Modifier) {
     val latest by rememberUpdatedState(shape)
     val change by rememberUpdatedState(onChange)
     // The box under the finger; null when nobody is dragging.
     var live by remember(photo) { mutableStateOf<Box?>(null) }
-    val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG) }
+    val paint = remember(tone) { paint(tone) }
     Canvas(
         modifier.fillMaxSize().semantics { contentDescription = description }.pointerInput(photo) {
             awaitEachGesture {
@@ -85,6 +89,34 @@ fun CropView(photo: Opened, shape: Shape, description: String, onChange: (Shape)
         }
         shade(area, box)
         frame(box, dragging = live != null)
+    }
+}
+
+/** The photo as it will be saved: cut, turned and with its [tone]. */
+@Composable
+fun ResultView(photo: Opened, shape: Shape, tone: Tone, description: String, modifier: Modifier = Modifier) {
+    val paint = remember(tone) { paint(tone) }
+    Canvas(modifier.fillMaxSize().semantics { contentDescription = description }) {
+        val small = photo.preview
+        val frame = shape.frame(small.width, small.height)
+        val w = shape.crop.width * frame.width.toFloat()
+        val h = shape.crop.height * frame.height.toFloat()
+        val pad = 8.dp.toPx()
+        val scale = min((size.width - 2 * pad) / w, (size.height - 2 * pad) / h).coerceAtLeast(1e-6f)
+        val box = RectF((size.width - w * scale) / 2, (size.height - h * scale) / 2, (size.width + w * scale) / 2, (size.height + h * scale) / 2)
+        val matrix = shape.matrix(small.width, small.height).apply {
+            postTranslate(-shape.crop.left * frame.width.toFloat(), -shape.crop.top * frame.height.toFloat())
+            postScale(scale, scale)
+            postTranslate(box.left, box.top)
+        }
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            // A layer of its own, so that the vignette darkens the photo and nothing behind it.
+            native.saveLayer(box, null)
+            native.drawBitmap(small, matrix, paint)
+            vignette(native, box, tone.vignette)
+            native.restore()
+        }
     }
 }
 

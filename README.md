@@ -4,7 +4,7 @@
 
 A free, open-source photo editor for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.0.2.** There is no release yet. Opening a photo, cropping, straightening, turning, flipping, and saving or sharing a copy at full size work. The features below are the plan and may change before release.
+> **Status: in development, version 0.0.3.** There is no release yet. Cropping, straightening, turning, filters, adjusting light and colour, and saving a copy at full size or smaller work. The features below are the plan and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 PhotoWright is a photo editor for everyday edits: crop, fix, retouch, cut out and add text. Every tool is free and exports have no watermark.
