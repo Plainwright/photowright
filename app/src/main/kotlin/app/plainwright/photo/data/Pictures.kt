@@ -20,7 +20,10 @@ import java.io.IOException
 import kotlin.math.roundToInt
 
 /** A photo as it is worked on: a smaller copy for the screen, and how big the real one is. */
-class Opened(val uri: Uri, val name: String, val width: Int, val height: Int, val preview: Bitmap)
+class Opened(val uri: Uri, val name: String, val width: Int, val height: Int, val preview: Bitmap) {
+    /** The same photo with another picture for the screen. */
+    fun with(preview: Bitmap) = Opened(uri, name, width, height, preview)
+}
 
 /** Reading photos and writing copies. Nothing here ever writes to the photo that was opened. */
 object Pictures {
@@ -28,13 +31,13 @@ object Pictures {
     private const val QUALITY = 95
 
     /** Opens [uri] with its longer side at most [side] on the screen. Throws an [IOException] when it isn't a picture this phone can read. */
-    fun open(context: Context, uri: Uri, side: Int): Opened {
+    fun open(context: Context, uri: Uri, side: Int, name: String = name(context.contentResolver, uri)): Opened {
         var full = Size(1, 1)
         val preview = decode(context.contentResolver, uri) { decoder, size ->
             full = size
             shrink(decoder, size, side)
         }
-        return Opened(uri, name(context.contentResolver, uri), full.width, full.height, preview)
+        return Opened(uri, name, full.width, full.height, preview)
     }
 
     /** The whole photo, at its full size, or with its longer side at most [side]. */
@@ -51,6 +54,7 @@ object Pictures {
             // Kept in ordinary memory, so its pixels can be read; the graphics chip has a limit on how big a picture may be.
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            decoder.isMutableRequired = true
             size(decoder, info.size)
         }
     } catch (e: SecurityException) {
@@ -59,7 +63,7 @@ object Pictures {
         throw IOException(e)
     }
 
-    private fun name(resolver: ContentResolver, uri: Uri): String {
+    fun name(resolver: ContentResolver, uri: Uri): String {
         val shown = runCatching {
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull()

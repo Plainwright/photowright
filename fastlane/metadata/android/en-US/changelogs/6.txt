@@ -1,0 +1,1 @@
+The first test release. New since 0.0.5: a home page with your work, healing, text, borders, collages, zoom, and tools at the bottom.

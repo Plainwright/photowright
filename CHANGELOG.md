@@ -3,6 +3,33 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
+## [0.1.0] - 2026-12-28
+
+The first test release. The APK on the Releases page is signed and has a SHA-256 checksum next to it.
+
+### Added
+- **Your work,** a home page with every photo and collage you worked on, the last one first. All of it is kept by itself after every change:
+  tap a picture to go on where you stopped, with everything still changeable.
+- **Heal.** Paint over a spot, a wire or something small, and a matching piece of the photo covers it. Zoom in with two fingers for the small ones.
+- **Text** in six kinds of letters and 15 colours, on a box if you like. Move it with a finger, size and turn it with two.
+- **Borders,** round corners, and filling up to a square for places that cut everything else.
+- **Collages** of 2 to 9 photos, with several layouts for each number, six page shapes, and space and corners as you like them.
+- A new first screen.
+- Two fingers zoom into the photo, a double tap zooms in and out, and a finger held on it shows the photo as it was.
+
+### Changed
+- Selected buttons, sheets and menus are in PhotoWright's own colours.
+- The tools are a row of icons at the bottom, with one slider right under the photo. The photo has more room, and editing is always on a dark
+  screen.
+- Back goes one step at a time: first the picked text, then the tool, then the photo. A photo opened from the gallery goes back to the gallery.
+
+### Good to know
+- Photos you work on are copied into the app, so that your work stays when a photo is deleted from the gallery. Deleting a work frees that
+  space again.
+
+### Permissions
+- None, as before.
+
 ## [0.0.5] - 2026-12-28
 
 ### Added

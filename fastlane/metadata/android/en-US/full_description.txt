@@ -1,0 +1,15 @@
+PhotoWright is a photo editor for everyday edits. Every tool is free, and copies have no watermark.
+
+• Heal: paint over a spot, a wire or something small, and it goes away
+• Ten filters, each with its strength
+• Brightness, contrast, colour, warmth, fade and vignette
+• Crop, straighten, turn and flip
+• Text you drag, size and turn with two fingers
+• Borders, round corners, and filling up to a square
+• Collages of 2 to 9 photos
+• Your work: every photo you edited, ready to go on with
+• Save or share at full size, or smaller
+
+No account, no ads and no internet access. The photo you open is never changed; you save copies.
+
+PhotoWright is free software under the GPL-3.0, part of Plainwright: everyday apps with no ads, no paywalls and no account.
