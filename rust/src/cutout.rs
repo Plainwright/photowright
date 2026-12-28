@@ -71,10 +71,18 @@ pub fn cut(photo: &Photo, strokes: &[Stroke]) -> Option<Matte> {
     let colours: Vec<[f32; 3]> = small.pixels.iter().map(|p| rgb(*p)).collect();
     // What a finger said, the last stroke over a place first.
     let mut said = vec![0i8; w * h];
+    let mut away = vec![f32::MAX; w * h];
     for s in strokes {
         let line: Vec<[f32; 2]> = s.spots.iter().map(|p| [p[0] * long, p[1] * long]).collect();
         let r = (s.radius * long).max(0.8);
-        for (i, v) in said.iter_mut().enumerate() { if distance(&line, (i % w) as f32 + 0.5, (i / w) as f32 + 0.5) <= r { *v = if s.keep { 1 } else { -1 } } }
+        // A thing is about as large as the strokes over it. What is much further away needs a better reason than a colour that fits.
+        let ends = |c: usize| line.iter().map(|p| p[c]).fold(f32::MIN, f32::max) - line.iter().map(|p| p[c]).fold(f32::MAX, f32::min);
+        let reach = 0.6 * ends(0).max(ends(1)) + 0.1 * long;
+        for i in 0..w * h {
+            let d = distance(&line, (i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
+            if d <= r { said[i] = if s.keep { 1 } else { -1 } }
+            if s.keep { away[i] = away[i].min((d - r) / reach) }
+        }
     }
     let kept: Vec<usize> = (0..w * h).filter(|i| said[*i] > 0).collect();
     if kept.is_empty() { return None }
@@ -96,7 +104,7 @@ pub fn cut(photo: &Photo, strokes: &[Stroke]) -> Option<Matte> {
     for _ in 0..ROUNDS {
         let pick = |m: &[bool]| colours.iter().zip(m).filter(|(_, m)| **m).map(|(c, _)| *c).collect::<Vec<_>>();
         let (mine, other) = (describe(&pick(&on)), describe(&pick(&off)));
-        let costs: Vec<(f32, f32)> = colours.par_iter().zip(&said).map(|(c, s)| match s { 1 => (SURE, 0.0), -1 => (0.0, SURE), _ => (unlike(&other, c), unlike(&mine, c)) }).collect();
+        let costs: Vec<(f32, f32)> = colours.par_iter().zip(&said).zip(&away).map(|((c, s), a)| match s { 1 => (SURE, 0.0), -1 => (0.0, SURE), _ => (unlike(&other, c), unlike(&mine, c) + (5.0 * (a - 0.7)).clamp(0.0, 7.0)) }).collect();
         let low = costs.iter().map(|(a, b)| a.min(*b)).fold(f32::MAX, f32::min);
         let mut grid = Grid::new(w, h, costs.iter().map(|c| c.0 - low.min(0.0)).collect(), costs.iter().map(|c| c.1 - low.min(0.0)).collect());
         grid.join(|i, j, slanted| HOLD * (-beta * differ(i, j)).exp() / if slanted { std::f32::consts::SQRT_2 } else { 1.0 });

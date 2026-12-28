@@ -137,3 +137,18 @@ fn a_stroke_takes_a_part_back() {
     assert!(cut(&p, &[]).is_none());
     assert!(cut(&p, &[Stroke { keep: false, radius: 0.1, spots: vec![[0.5, 0.3]] }]).is_none());
 }
+
+/// A stroke that slips off a house onto the hill behind it keeps some of the hill there, but not all of it across the photo.
+#[test]
+fn a_slip_of_the_finger_stays_small() {
+    let hill = |y: f32| (0.3..0.45).contains(&y);
+    let p = paint(1200, 900, |x, y, i, j| {
+        let n = noise(i, j, 9) * 3.0;
+        if (x - 0.3).abs() < 0.05 && (0.38..0.48).contains(&y) { [180.0 + n, 60.0 + n, 50.0 + n] } else if hill(y) { [60.0 + n, 90.0 + n, 85.0 + n] } else { [120.0 + n, 140.0 + n, 190.0 + n] }
+    });
+    let strokes = [Stroke { keep: true, radius: 0.01, spots: vec![[0.27, 0.43], [0.33, 0.43]] }, Stroke { keep: true, radius: 0.01, spots: vec![[0.27, 0.4], [0.37, 0.4]] }];
+    let m = cut(&p, &strokes).unwrap();
+    let at = |x: f32, y: f32| m.much[(y * m.width as f32) as usize * m.width + (x * m.width as f32) as usize];
+    assert!(at(0.3, 0.43) > 250);
+    assert!(at(0.8, 0.37) < 5 && at(0.95, 0.37) < 5, "{} {}", at(0.8, 0.37), at(0.95, 0.37));
+}
