@@ -1,0 +1,1 @@
+New since 0.1.0: Cut out, with a see-through, blurred, grey or coloured background, and Remove, which takes away much larger things than Heal did.

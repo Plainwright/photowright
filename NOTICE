@@ -1,0 +1,37 @@
+PhotoWright
+Copyright (C) 2026 the Plainwright contributors. Licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Third-party material
+
+Filling in what was taken away, in rust/src/inpaint, comes with small changes from craft-libs by the ArtCraft Team, who ported it from their
+PhotoCraft:
+  https://github.com/storytold/craft-libs (crates/develop/src/inpaint, revision 055e7b110e6aab9f0ca7fe6b2666cc110ea08831)
+It is offered under the MIT License or the Apache License 2.0; it is used here under the MIT License:
+
+  MIT License
+
+  Copyright (c) 2026 ArtCraft Team and the craft-libs contributors
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The other Rust packages built into the app are listed with their versions in rust/Cargo.lock; each is under the MIT License, the Apache License
+2.0 or a licence as free as those.
+
+PhotoWright is not affiliated with or endorsed by ArtCraft. The methods are from "PatchMatch" by Barnes, Shechtman, Finkelstein and Goldman
+(2009), "Space-Time Completion of Video" by Wexler, Shechtman and Irani (2007) and "GrabCut" by Rother, Kolmogorov and Blake (2004).

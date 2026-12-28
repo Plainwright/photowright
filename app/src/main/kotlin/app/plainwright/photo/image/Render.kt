@@ -18,13 +18,13 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import app.plainwright.photo.model.Box
+import app.plainwright.photo.model.Cut
 import app.plainwright.photo.model.Edit
 import app.plainwright.photo.model.Face
 import app.plainwright.photo.model.Fit
 import app.plainwright.photo.model.Heal
 import app.plainwright.photo.model.Page
 import app.plainwright.photo.model.Shape
-import app.plainwright.photo.model.Spot
 import app.plainwright.photo.model.Tone
 import app.plainwright.photo.model.Words
 import kotlin.math.hypot
@@ -43,17 +43,29 @@ fun Shape.matrix(width: Int, height: Int): Matrix {
     }
 }
 
-/** Finds what can cover something painted over, and returns it ready to be put on; null when nothing fits. */
-fun findHeal(photo: Bitmap, spots: List<Spot>, radius: Float): Heal? {
-    val long = max(photo.width, photo.height).toFloat()
-    val by = match(photo.width, photo.height, FloatArray(spots.size) { spots[it].x * long }, FloatArray(spots.size) { spots[it].y * long }, max(radius * long, 1.5f)) { left, top, w, h ->
-        IntArray(w * h).also { photo.getPixels(it, 0, w, left, top, w, h) }
-    } ?: return null
-    return Heal(spots, radius, by.first / long, by.second / long)
+/**
+ * Takes [heals] away from [screen], and in the same way from [whole], the same photo at its own size: in place, the first one first. False when
+ * there was nothing to fill one of them with.
+ */
+fun heal(screen: Bitmap, whole: Bitmap?, heals: List<Heal>): Boolean {
+    var all = true
+    var at = 0
+    while (at < heals.size) {
+        val end = (at until heals.size).firstOrNull { heals[it].moved != heals[at].moved } ?: heals.size
+        val some = heals.subList(at, end)
+        if (some[0].moved) for (photo in listOfNotNull(screen, whole)) patch(photo, some)
+        else Pixels.of(screen).use { small ->
+            val big = whole?.let(Pixels::of)
+            some.forEach { all = small.remove(it, big) && all }
+            small.into(screen)
+            big?.use { it.into(whole) }
+        }
+        at = end
+    }
+    return all
 }
 
-/** Puts [heals] on [photo], in place, the first one first. It works the same at any size. */
-fun heal(photo: Bitmap, heals: List<Heal>) {
+private fun patch(photo: Bitmap, heals: List<Heal>) {
     val long = max(photo.width, photo.height).toFloat()
     for (h in heals) {
         val xs = FloatArray(h.spots.size) { h.spots[it].x * long }
@@ -80,9 +92,9 @@ fun heal(photo: Bitmap, heals: List<Heal>) {
     }
 }
 
-/** The finished picture, at the photo's own size: cropping and turning don't move a single pixel, only tilting blends them. [photo] has its heals already. */
+/** The finished picture, at the photo's own size: cropping and turning don't move a single pixel, only tilting blends them. [photo] has its heals and its background already. */
 fun render(photo: Bitmap, edit: Edit): Bitmap {
-    if (edit.copy(heals = emptyList()).untouched) return photo
+    if (edit.copy(heals = emptyList(), cut = Cut()).untouched) return photo
     val (width, height) = edit.size(photo.width, photo.height)
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888, photo.hasAlpha() && edit.border.none)
     draw(Canvas(out), photo, edit, RectF(0f, 0f, width.toFloat(), height.toFloat()), exact = true)

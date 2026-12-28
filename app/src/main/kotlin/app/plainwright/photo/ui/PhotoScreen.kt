@@ -101,6 +101,7 @@ import app.plainwright.photo.data.Work
 import app.plainwright.photo.model.Edit
 import app.plainwright.photo.model.MOST_PHOTOS
 import app.plainwright.photo.model.Side
+import app.plainwright.photo.model.Sweep
 import kotlinx.coroutines.launch
 
 @Composable
@@ -268,6 +269,7 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
     var sharing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var brush by rememberSaveable { mutableFloatStateOf(36f) }
+    var cutting by rememberSaveable { mutableStateOf(Cutting.KEEP) }
     val zoom = remember(photo.uri) { Zoom() }
     // The text being written: 0 for a new one, else the one being changed.
     var writing by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -279,6 +281,7 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
         model.pick(null)
         // Cropping shows the whole photo, and a new crop wants to be seen whole.
         if (next == Tool.CROP || tool == Tool.CROP) zoom.reset()
+        if (next == Tool.CUT) cutting = if (state.edits.now.cut.none) Cutting.KEEP else Cutting.BEHIND
         tool = next
     }
     // One step back at a time: the picked text, then the tool, then the photo.
@@ -318,7 +321,14 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
             picture = {
                 Box(Modifier.fillMaxSize().background(Color(0xFF11100D))) {
                     val spoken = stringResource(R.string.photo_is, photo.name)
-                    when (tool) {
+                    val cut = state.edit.cut
+                    val painting = tool == Tool.CUT && cutting != Cutting.BEHIND
+                    if (painting) key(state.marked == null) {
+                        HealView(
+                            state.marked ?: photo, state.edit, zoom, brush, emptyList(), spoken, mark = if (cutting == Cutting.KEEP) Color(0x9934D399) else Color(0x99FF3B6B),
+                            onPaint = { spots, radius -> model.change(cut.copy(strokes = cut.strokes + Sweep(spots, radius, cutting == Cutting.KEEP))) },
+                        )
+                    } else when (tool) {
                         Tool.CROP -> {
                             CropView(photo, shape, state.tone, spoken, onChange = { model.change(it) })
                             val size = shape.pixels(photo.width, photo.height)
@@ -341,6 +351,7 @@ private fun Editor(state: EditorState, model: EditorViewModel, bar: SnackbarHost
                     Tool.FILTERS -> FilterTool(photo.preview, state.tone, onLive = model::live, onChange = { model.change(it) }, onDone = model::settle)
                     Tool.ADJUST -> AdjustTool(state.tone, onLive = model::live, onChange = { model.change(it) }, onDone = model::settle)
                     Tool.HEAL -> HealTool(brush, onBrush = { brush = it })
+                    Tool.CUT -> CutTool(state.edit.cut, cutting, brush, onCutting = { cutting = it }, onBrush = { brush = it }, onLive = model::live, onChange = { model.change(it) }, onDone = model::settle)
                     Tool.CROP -> CropTool(
                         shape, onTilt = { tilting = it },
                         onTilted = {

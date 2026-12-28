@@ -1,6 +1,7 @@
 PhotoWright is a photo editor for everyday edits. Every tool is free, and copies have no watermark.
 
-• Heal: paint over a spot, a wire or something small, and it goes away
+• Remove: paint over a spot, a wire or something larger, and it goes away
+• Cut out: paint roughly over a person or a thing, then blur, colour or take away the background
 • Ten filters, each with its strength
 • Brightness, contrast, colour, warmth, fade and vignette
 • Crop, straighten, turn and flip

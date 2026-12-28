@@ -50,13 +50,13 @@
     <string name="width_range">From %1$d to %2$d</string>
     <string name="done">Done</string>
     <string name="cancel">Cancel</string>
-    <string name="heal">Heal</string>
+    <string name="heal">Remove</string>
     <string name="text">Text</string>
     <string name="border">Border</string>
     <string name="corners">Corners</string>
     <string name="brush_size">Size</string>
     <string name="whole_photo">Whole photo</string>
-    <string name="cant_heal">Nothing nearby fits there. Try a smaller brush.</string>
+    <string name="cant_heal">There is nothing left to fill that in with. Try a smaller part.</string>
     <string name="edit">Edit</string>
     <string name="bold">Bold</string>
     <string name="plain">Plain</string>
@@ -96,7 +96,7 @@
     <string name="square">Square</string>
     <string name="add_text">Add</string>
     <string name="text_pick">Tap a text to change it, or drag it.</string>
-    <string name="heal_note">Paint over a spot, a wire or something small, and it goes away. Zoom in with two fingers.</string>
+    <string name="heal_note">Paint over what should go: a spot, a wire, a person. What was behind it is filled in. Zoom in with two fingers.</string>
     <string name="home_title">Make a photo better</string>
     <string name="home_body">Filters, light and colour, crop, text and borders. Paint over a spot or a wire, and it is gone.</string>
     <string name="home_promise">No account, no watermark, no internet. The photo you open is never changed.</string>
@@ -110,4 +110,13 @@
     <string name="cant_keep">This change couldn\'t be kept. Is there enough free space?</string>
     <string name="delete">Delete</string>
     <string name="back">Back</string>
+    <string name="cut_out">Cut out</string>
+    <string name="cut_note">Paint over a person or a thing, roughly. The edge is found for you.</string>
+    <string name="keep">Keep</string>
+    <string name="leave_out">Leave out</string>
+    <string name="nothing">See-through</string>
+    <string name="nothing_note">Saved as a PNG, with nothing behind it.</string>
+    <string name="grey_note">Only what is cut out keeps its colour.</string>
+    <string name="blur">Blur</string>
+    <string name="start_again">Start again</string>
 </resources>

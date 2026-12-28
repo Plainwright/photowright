@@ -15,8 +15,8 @@ It's an alternative to apps like Photoshop Express, Picsart.
 
 - Crop, rotate and straighten
 - Brightness, contrast and colour
-- Spot healing to remove small marks
-- Background removal that runs on the phone
+- Remove: takes away spots, wires and whole things, and fills in what was behind them
+- Cut out a person or a thing on the phone, and change the background
 - Text, stickers and frames
 - Collages from several photos
 - Export at full size with no watermark
@@ -31,7 +31,15 @@ Android 9 or newer.
 
 ## Build it yourself
 
-You need JDK 17 and the Android SDK (Android Studio includes both).
+You need JDK 17, the Android SDK (Android Studio includes both), the Android NDK, and [Rust](https://rustup.rs) 1.95 or newer for the part that
+works on pixels:
+
+```
+rustup target add aarch64-linux-android armv7-linux-androideabi
+```
+
+Set `ANDROID_NDK_HOME` to the folder the NDK is in, or `PW_NDK` in your `~/.gradle/gradle.properties`. With `-PPW_ABIS=arm64-v8a` only the version for
+64-bit phones is built, which is quicker.
 The shared Plainwright code lives in the `common/` folder as a git submodule, so clone with `--recursive`:
 
 ```

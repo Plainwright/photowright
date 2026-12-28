@@ -6,6 +6,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlinx.coroutines.flow.map
 
 /** A piece of a picture as plain numbers: [width] by [height] pixels whose top left one is at [left], [top] of the whole. */
 internal class Piece(val left: Int, val top: Int, val width: Int, val height: Int, val pixels: IntArray)
@@ -35,73 +36,8 @@ internal fun distances(left: Int, top: Int, width: Int, height: Int, xs: FloatAr
 }
 
 /**
- * Looks near a painted line for a piece of the picture that could go in its place: one whose surroundings are most like the line's own.
- * Returns how far away it is, or null when there is no room for one. Everything is in pixels of the whole [width] by [height] picture,
- * and [read] fetches a piece of it.
- */
-internal fun match(width: Int, height: Int, xs: FloatArray, ys: FloatArray, radius: Float, read: (left: Int, top: Int, width: Int, height: Int) -> IntArray): Pair<Float, Float>? {
-    // Small enough to look at thousands of places, and still seven steps from the middle to the edge.
-    val step = max((radius / 7).toInt(), 1)
-    val ring = radius * 1.7f + 2 * step
-    val far = max(radius * 7, 36f * step)
-    val left = max((xs.min() - ring - far).toInt(), 0)
-    val top = max((ys.min() - ring - far).toInt(), 0)
-    val w = (min(ceil(xs.max() + ring + far).toInt(), width) - left) / step
-    val h = (min(ceil(ys.max() + ring + far).toInt(), height) - top) / step
-    if (w < 3 || h < 3) return null
-    val full = read(left, top, w * step, h * step)
-    val rgb = Array(3) { FloatArray(w * h) }
-    for (y in 0 until h) for (x in 0 until w) {
-        var r = 0; var g = 0; var b = 0
-        for (yy in y * step until (y + 1) * step) for (xx in x * step until (x + 1) * step) {
-            val p = full[yy * w * step + xx]
-            r += p shr 16 and 255; g += p shr 8 and 255; b += p and 255
-        }
-        val n = (step * step).toFloat()
-        rgb[0][y * w + x] = r / n; rgb[1][y * w + x] = g / n; rgb[2][y * w + x] = b / n
-    }
-    val d = distances(0, 0, w, h, FloatArray(xs.size) { (xs[it] - left) / step }, FloatArray(ys.size) { (ys[it] - top) / step }, ring / step)
-    val r = radius / step
-    val inside = d.indices.filter { d[it] <= r + 0.5f }
-    val around = d.indices.filter { d[it] > r + 0.5f && d[it] <= r * 1.7f + 1.5f }
-    if (inside.isEmpty() || around.size < 6) return null
-    fun some(all: List<Int>, n: Int) = if (all.size <= n) all.toIntArray() else IntArray(n) { all[(it.toLong() * all.size / n).toInt()] }
-    val edge = some(around, 220)
-    val hole = some(inside, 120)
-    val mean = FloatArray(3) { c -> edge.map { rgb[c][it] }.average().toFloat() }
-    val lowX = inside.minOf { it % w }; val highX = inside.maxOf { it % w }
-    val lowY = inside.minOf { it / w }; val highY = inside.maxOf { it / w }
-    var best = Float.MAX_VALUE
-    var found: Pair<Int, Int>? = null
-    val limit = (far / step).toInt()
-    for (dy in max(-limit - (highY - lowY), -lowY)..min(limit + (highY - lowY), h - 1 - highY)) for (dx in max(-limit - (highX - lowX), -lowX)..min(limit + (highX - lowX), w - 1 - highX)) {
-        if (dx * dx + dy * dy < 4 * r * r) continue
-        // The new piece must not hold any of what is to go.
-        if (hole.any { d[it + dy * w + dx] <= r + 1.5f }) continue
-        var n = 0
-        val sum = FloatArray(3)
-        var square = 0f
-        for (i in edge) {
-            val x = i % w + dx
-            val y = i / w + dy
-            if (x < 0 || y < 0 || x >= w || y >= h || d[y * w + x] <= r + 0.5f) continue
-            for (c in 0..2) { val v = rgb[c][i] - rgb[c][y * w + x]; sum[c] += v; square += v * v }
-            n++
-        }
-        if (n < edge.size / 2) continue
-        // An even difference in light is evened out afterwards, so it counts for less than one that changes from place to place.
-        var error = square / n - 0.75f * sum.sumOf { (it / n * it / n).toDouble() }.toFloat()
-        if (error >= best) continue
-        // Something else inside that doesn't belong there, such as the next spot.
-        var odd = 0f
-        for (i in hole) for (c in 0..2) { val v = rgb[c][i + dy * w + dx] - mean[c] + sum[c] / n; odd += v * v }
-        error += 0.12f * odd / hole.size + 1.5f * sqrt((dx * dx + dy * dy).toFloat()) / r
-        if (error < best) { best = error; found = dx to dy }
-    }
-    return found?.let { (it.first * step).toFloat() to (it.second * step).toFloat() }
-}
-
-/**
+ * How Heal worked up to version 0.1.0, for photos that were worked on with it. New ones are filled in by the engine.
+ *
  * Covers a painted line in [target] with [source], a piece of the same size from somewhere else. The colours of the piece are shifted so
  * that they meet the photo all around the line, and what is in between shifts with them; the texture stays as it is.
  */

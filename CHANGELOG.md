@@ -3,6 +3,25 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
+## [0.2.0] - unreleased
+
+### Added
+- **Cut out.** Paint roughly over a person or a thing, and its edge is found for you. Make the background see-through, blurred, grey or any of
+  15 colours. If something is missing or too much, paint over that part with Keep or Leave out.
+
+### Changed
+- **Heal is now Remove,** and takes away much more: also large things in front of a pattern, such as bricks or grass. It works out what was behind
+  them, where it used to cover them with one other piece of the photo. Photos you healed with 0.1.0 stay as they are.
+- This part is written in Rust. The saved photo gets the same as you saw on the screen, with detail for its full size.
+- The picture on the home page always shows the last change.
+
+### Good to know
+- Cut out goes by colour and edges, and doesn't know what a person is. Hair, and a jumper in the colour of the wall, need a few more strokes.
+- A see-through background is saved as a PNG.
+
+### Permissions
+- None, as before.
+
 ## [0.1.0] - 2026-12-28
 
 The first test release. The APK on the Releases page is signed and has a SHA-256 checksum next to it.
