@@ -24,12 +24,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Rotate90DegreesCw
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.BorderOuter
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.CropDin
@@ -39,12 +44,14 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.Gradient
+import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.InvertColors
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Rectangle
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.RoundedCorner
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TextFormat
@@ -93,7 +100,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
 import app.plainwright.photo.R
 import app.plainwright.photo.image.typeface
+import app.plainwright.photo.model.Behind
 import app.plainwright.photo.model.Border
+import app.plainwright.photo.model.Cut
 import app.plainwright.photo.model.Face
 import app.plainwright.photo.model.Filter
 import app.plainwright.photo.model.Knob
@@ -104,7 +113,7 @@ import kotlin.math.roundToInt
 
 /** The tools, as they lie next to each other at the bottom. */
 enum class Tool(val title: Int, val icon: ImageVector) {
-    FILTERS(R.string.filters, Icons.Outlined.FilterVintage), ADJUST(R.string.adjust, Icons.Outlined.Tune), HEAL(R.string.heal, Icons.Outlined.Healing),
+    FILTERS(R.string.filters, Icons.Outlined.FilterVintage), ADJUST(R.string.adjust, Icons.Outlined.Tune), HEAL(R.string.heal, Icons.Outlined.Healing), CUT(R.string.cut_out, Icons.Outlined.ContentCut),
     CROP(R.string.crop, Icons.Outlined.Crop), TEXT(R.string.text, Icons.Outlined.TextFields), BORDER(R.string.border, Icons.Outlined.CropDin),
 }
 
@@ -163,7 +172,8 @@ fun OneSlider(name: String, value: Int, least: Int, most: Int = 100, onMove: (In
         Slider(
             // The last few steps before 0 count as 0, so it is easy to find again.
             value = value.toFloat(), onValueChange = { onMove(if (abs(it - zero) < (most - least) * 0.012f) zero else it.roundToInt()) }, onValueChangeFinished = onDone, valueRange = least.toFloat()..most.toFloat(),
-            modifier = Modifier.weight(1f).semantics { contentDescription = name; stateDescription = text }, track = { Track(value.toFloat(), least.toFloat(), most.toFloat()) },
+            // At the edge of the screen, Android would take the finger for its Back gesture.
+            modifier = Modifier.weight(1f).systemGestureExclusion().semantics { contentDescription = name; stateDescription = text }, track = { Track(value.toFloat(), least.toFloat(), most.toFloat()) },
         )
         val spoken = stringResource(R.string.set_back, name)
         TextButton(onClick = onReset, modifier = Modifier.width(76.dp).semantics { contentDescription = "$text, $spoken" }) { Text(text, color = MaterialTheme.colorScheme.onSurface, maxLines = 1) }
@@ -221,6 +231,40 @@ fun AdjustTool(tone: Tone, onLive: (Tone) -> Unit, onChange: (Tone) -> Unit, onD
 fun HealTool(brush: Float, onBrush: (Float) -> Unit) = Panel(
     top = { OneSlider(stringResource(R.string.brush_size), brush.roundToInt(), 10, onMove = { onBrush(it.toFloat()) }, onDone = {}, onReset = { onBrush(36f) }) },
     strip = { Text(stringResource(R.string.heal_note), Modifier.widthIn(max = 480.dp).padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+)
+
+/** What a finger does in Cut out: paint over what stays, paint over what doesn't, or nothing while the background is chosen. */
+enum class Cutting { KEEP, DROP, BEHIND }
+
+@Composable
+fun CutTool(cut: Cut, cutting: Cutting, brush: Float, onCutting: (Cutting) -> Unit, onBrush: (Float) -> Unit, onLive: (Cut) -> Unit, onChange: (Cut) -> Unit, onDone: () -> Unit) = Panel(
+    top = {
+        if (cutting != Cutting.BEHIND) OneSlider(stringResource(R.string.brush_size), brush.roundToInt(), 10, onMove = { onBrush(it.toFloat()) }, onDone = {}, onReset = { onBrush(36f) })
+        else when (cut.behind) {
+            Behind.BLUR -> OneSlider(stringResource(R.string.blur), cut.much, 5, onMove = { onLive(cut.copy(much = it)) }, onDone = onDone, onReset = { onChange(cut.copy(much = 50)) })
+            Behind.COLOUR -> Colours(cut.colour) { onChange(cut.copy(colour = it)) }
+            else -> Text(stringResource(if (cut.behind == Behind.NOTHING) R.string.nothing_note else R.string.grey_note), Modifier.padding(horizontal = 24.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    },
+    strip = {
+        if (cut.none && cutting != Cutting.DROP) Text(stringResource(R.string.cut_note), Modifier.widthIn(max = 480.dp).padding(horizontal = 24.dp), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Strip {
+            Choice(stringResource(R.string.keep), cutting == Cutting.KEEP, onClick = { onCutting(Cutting.KEEP) }) { Icon(Icons.Outlined.AddCircleOutline, null, tint = it) }
+            Choice(stringResource(R.string.leave_out), cutting == Cutting.DROP, onClick = { onCutting(Cutting.DROP) }) { Icon(Icons.Outlined.RemoveCircleOutline, null, tint = it) }
+            VerticalDivider(Modifier.height(48.dp).padding(horizontal = 6.dp))
+            Behind.entries.forEach { b ->
+                val (name, icon) = BEHIND.getValue(b)
+                Choice(stringResource(name), cutting == Cutting.BEHIND && cut.behind == b, onClick = { onCutting(Cutting.BEHIND); if (cut.behind != b) onChange(cut.copy(behind = b)) }) { Icon(icon, null, tint = it) }
+            }
+            VerticalDivider(Modifier.height(48.dp).padding(horizontal = 6.dp))
+            Choice(stringResource(R.string.start_again), false, onClick = { onCutting(Cutting.KEEP); onChange(Cut()) }) { Icon(Icons.Default.Refresh, null, tint = it) }
+        }
+    },
+)
+
+private val BEHIND = mapOf(
+    Behind.NOTHING to (R.string.nothing to Icons.Outlined.GridOn), Behind.BLUR to (R.string.blur to Icons.Outlined.BlurOn), Behind.COLOUR to (R.string.colour to Icons.Outlined.Palette),
+    Behind.GREY to (R.string.grey to Icons.Outlined.InvertColors),
 )
 
 @Composable

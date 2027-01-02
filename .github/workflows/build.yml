@@ -17,6 +17,18 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Get Rust ready to build for phones
+        run: rustup update stable && rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            rust/target
+          key: rust-${{ hashFiles('rust/Cargo.lock') }}
+      - name: Test the engine
+        run: cargo test --locked
+        working-directory: rust
       - name: Build, test and lint
         run: ./gradlew assembleDebug assembleRelease testDebugUnitTest lintDebug --stacktrace
       - name: Check the release APK has no internet access

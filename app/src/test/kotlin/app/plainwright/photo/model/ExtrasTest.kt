@@ -17,7 +17,9 @@ class ExtrasTest {
         val edit = Edit(
             heals = listOf(Heal(listOf(Spot(0.25f, 0.5f), Spot(0.75f, 0.125f)), 0.02f, -0.1f, 0.05f)),
             words = listOf(Words(1, "Hello, you!\nሰላም  %20", 0.25f, 0.75f, 0.2f, -45f, 0xFF102030.toInt(), Face.SCRIPT, bold = false, plate = true)), border = Border(30, 0xFF000000.toInt(), 5, true),
+            cut = Cut(listOf(Sweep(listOf(Spot(0.25f, 0.5f), Spot(0.75f, 0.125f)), 0.02f, true), Sweep(listOf(Spot(0f, 1f)), 0.5f, false)), Behind.BLUR, 70, 0xFF102030.toInt()),
         )
+        assertEquals(Edit(cut = Cut(behind = Behind.GREY)), readExtras(writeExtras(Edit(cut = Cut(behind = Behind.GREY))), Edit()))
         assertEquals(edit, readExtras(writeExtras(edit), Edit()))
         assertEquals(Edit(), readExtras("", Edit()))
         assertEquals(Edit(), readExtras("h x\nw 1\nnonsense", Edit()))

@@ -3,10 +3,10 @@ package app.plainwright.photo.ui
 import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
-import android.graphics.Canvas
 import androidx.core.graphics.scale
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -16,11 +16,14 @@ import app.plainwright.photo.data.Opened
 import app.plainwright.photo.data.Pictures
 import app.plainwright.photo.data.Work
 import app.plainwright.photo.data.Works
+import app.plainwright.photo.image.Matte
+import app.plainwright.photo.image.Pixels
+import app.plainwright.photo.image.cutOut
 import app.plainwright.photo.image.draw
-import app.plainwright.photo.image.findHeal
 import app.plainwright.photo.image.heal
 import app.plainwright.photo.image.render
 import app.plainwright.photo.model.Border
+import app.plainwright.photo.model.Cut
 import app.plainwright.photo.model.Edit
 import app.plainwright.photo.model.Fit
 import app.plainwright.photo.model.Heal
@@ -29,6 +32,7 @@ import app.plainwright.photo.model.Layout
 import app.plainwright.photo.model.Page
 import app.plainwright.photo.model.Shape
 import app.plainwright.photo.model.Spot
+import app.plainwright.photo.model.Sweep
 import app.plainwright.photo.model.Tone
 import app.plainwright.photo.model.Words
 import app.plainwright.photo.model.readEdit
@@ -48,6 +52,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -68,6 +73,8 @@ data class EditorState(
     val picked: Int? = null,
     /** What was painted over and is being worked on. */
     val healing: List<Heal> = emptyList(),
+    /** The photo with everything dimmed that isn't cut out; null when nothing is. */
+    val marked: Opened? = null,
     val opening: Boolean = false,
     val working: Boolean = false,
 ) {
@@ -151,13 +158,13 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
     }
 
     /** Keeps the work as it is now, after every change and before it is closed. Only what someone changed counts as work. */
-    private suspend fun put() {
+    private suspend fun put(again: Boolean = false) {
         val id = handle.get<String>(WORK) ?: return
         val now = flow.value
         val photo = now.photo ?: return
         writing.withLock {
             val text = writeEdit(now.edits.now)
-            if (text == written[id] || now.edits.now.untouched && written[id] == null && works.read(id) == null) return
+            if (text == written[id] && !again || now.edits.now.untouched && written[id] == null && works.read(id) == null) return
             val done = attempt { works.write(id, photo.name, text, small(photo, now.edits.now)) }
             if (done != null) written[id] = text else channel.send(Event.Message(R.string.cant_keep))
         }
@@ -172,21 +179,42 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
         }
     }
 
-    /** Keeps the photo on the screen healed as far as the edit says, also when that is undone. */
+    /** The photo without what was taken away so far, and which that was. */
+    @Volatile private var healed: Pair<List<Heal>, Bitmap>? = null
+
+    /** Keeps the photo on the screen as the edit says: what was painted over is gone, and what is cut out has its background. Also when that is undone. */
     private fun follow(plain: Opened) {
         following?.cancel()
+        healed = null
         following = viewModelScope.launch(Dispatchers.Default) {
-            var done = emptyList<Heal>()
-            var shown = plain
-            flow.map { it.edits.now.heals }.distinctUntilChanged().conflate().collect { heals ->
-                if (heals == done) return@collect
-                // Only the new ones when there are more, else all of them again.
-                val more = heals.size > done.size && heals.subList(0, done.size) == done
-                val next = (if (more) shown.preview else plain.preview).copy(Bitmap.Config.ARGB_8888, true)
-                heal(next, if (more) heals.drop(done.size) else heals)
-                done = heals
-                shown = if (heals.isEmpty()) plain else plain.with(next)
-                flow.update { s -> if (s.plain === plain) s.copy(photo = shown, healing = emptyList()) else s }
+            var matte: Pair<Pair<List<Heal>, List<Sweep>>, Matte?>? = null
+            var last = emptyList<Heal>() to Cut()
+            flow.map { it.edits.now.heals to it.edit.cut }.distinctUntilChanged().conflate().collect { (heals, cut) ->
+                if (heals to cut == last) return@collect
+                last = heals to cut
+                val done = healed ?: (emptyList<Heal>() to plain.preview)
+                val clean = when {
+                    heals.isEmpty() -> plain.preview
+                    done.first == heals -> done.second
+                    else -> {
+                        // Only the new ones when there are more, else all of them again.
+                        val more = done.first.isNotEmpty() && heals.size > done.first.size && heals.subList(0, done.first.size) == done.first
+                        (if (more) done.second else plain.preview).copy(Bitmap.Config.ARGB_8888, true).also { heal(it, null, if (more) heals.drop(done.first.size) else heals) }
+                    }
+                }
+                healed = heals to clean
+                val key = heals to cut.strokes
+                val old = matte
+                val out = if (old != null && old.first == key) old.second else {
+                    old?.second?.close()
+                    (if (cut.none) null else Pixels.of(clean).use { it.cut(cut.strokes) }).also { matte = key to it }
+                }
+                fun shown(dim: Boolean) = out?.let { m -> plain.with(clean.copy(Bitmap.Config.ARGB_8888, true).also { cutOut(m, cut, it, dim) }) }
+                val photo = shown(dim = false) ?: if (heals.isEmpty()) plain else plain.with(clean)
+                val marked = shown(dim = true)
+                flow.update { s -> if (s.plain === plain) s.copy(photo = photo, marked = marked, healing = emptyList()) else s }
+                // The picture on the home page was made before this was ready.
+                if (flow.value.live == null) launch { put(again = true) }
             }
         }
     }
@@ -246,15 +274,22 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
     /** Takes away what was painted over. */
     fun paintOver(spots: List<Spot>, radius: Float) {
         val now = flow.value
-        val photo = now.photo ?: return
+        val plain = now.plain ?: return
         if (now.healing.isNotEmpty()) return
-        flow.update { it.copy(healing = listOf(Heal(spots, radius, 0f, 0f))) }
+        val heal = Heal(spots, radius)
+        flow.update { it.copy(healing = listOf(heal)) }
         viewModelScope.launch {
-            val found = withContext(Dispatchers.Default) { findHeal(photo.preview, spots, radius) }
-            if (found != null && flow.value.plain === now.plain) change(flow.value.edits.now.let { it.copy(heals = it.heals + found) })
-            else {
+            val before = now.edits.now.heals
+            val next = withContext(Dispatchers.Default) {
+                val picture = (healed?.takeIf { it.first == before }?.second ?: plain.preview).copy(Bitmap.Config.ARGB_8888, true)
+                picture.takeIf { heal(it, null, listOf(heal)) }
+            }
+            if (next != null && flow.value.plain === plain) {
+                healed = before + heal to next
+                change(flow.value.edits.now.let { it.copy(heals = before + heal) })
+            } else {
                 flow.update { it.copy(healing = emptyList()) }
-                if (found == null) channel.send(Event.Message(R.string.cant_heal))
+                if (next == null) channel.send(Event.Message(R.string.cant_heal))
             }
         }
     }
@@ -286,6 +321,10 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
     fun live(tone: Tone) = flow.update { it.copy(live = it.edits.now.copy(tone = tone)) }
 
     fun live(words: Words) = flow.update { it.copy(live = it.edits.now.let { e -> e.copy(words = e.words.with(words)) }) }
+
+    fun live(cut: Cut) = flow.update { it.copy(live = it.edits.now.copy(cut = cut)) }
+
+    fun change(cut: Cut) = change(flow.value.edits.now.copy(cut = cut))
 
     fun live(border: Border) = flow.update { it.copy(live = it.edits.now.copy(border = border)) }
 
@@ -352,7 +391,13 @@ class EditorViewModel(private val app: Application, private val handle: SavedSta
         val (w, h) = edit.size(photo.width, photo.height)
         val (wide, high) = sized(w, h, side)
         val full = Pictures.full(app, photo.uri, side?.let { (maxOf(wide, high).toFloat() / maxOf(w, h) * maxOf(photo.width, photo.height)).roundToInt() })
-        heal(full, edit.heals)
+        val plain = flow.value.plain?.preview ?: throw IOException("Closed")
+        if (edit.heals.isNotEmpty() || !edit.cut.none) {
+            // Worked out on the copy on the screen, so that the saved photo gets the same.
+            val screen = plain.copy(Bitmap.Config.ARGB_8888, true)
+            heal(screen, full, edit.heals)
+            if (!edit.cut.none) Pixels.of(screen).use { it.cut(edit.cut.strokes) }?.use { cutOut(it, edit.cut, full) }
+        }
         val made = render(full, edit)
         if (made !== full) full.recycle()
         // Rounding can leave it a pixel off.

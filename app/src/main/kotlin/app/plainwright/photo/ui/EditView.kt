@@ -22,6 +22,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -29,7 +30,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -103,7 +106,22 @@ fun ResultView(photo: Opened, edit: Edit, zoom: Zoom, description: String, onOri
         },
     ) {
         val area = zoom.area(place(photo, edit, size, 8.dp.toPx()), size)
+        if (photo.preview.hasAlpha() && edit.border.none) squares(area)
         drawIntoCanvas { draw(it.nativeCanvas, photo.preview, edit, area) }
+    }
+}
+
+/** Grey squares, which show through where there is no picture. */
+private fun DrawScope.squares(area: RectF) = clipRect(area.left, area.top, area.right, area.bottom) {
+    val side = 10.dp.toPx()
+    drawRect(Color(0xFFE8E6E1))
+    var y = max(area.top, -side)
+    var row = 0
+    while (y < min(area.bottom, size.height)) {
+        var x = area.left + if (row % 2 == 0) 0f else side
+        while (x < min(area.right, size.width)) { if (x > -side) drawRect(Color(0xFFBDBAB3), Offset(x, y), Size(side, side)); x += 2 * side }
+        y += side
+        row++
     }
 }
 
@@ -190,9 +208,11 @@ private fun level(angle: Float): Float {
     return if (abs(a - near) < 1.5f) near else a
 }
 
-/** The photo to paint on: a finger covers what should go, two fingers zoom and move the photo. [brush] is how large the finger paints, in dp. */
+/** The photo to paint on: a finger covers what should go or stay, in the colour [mark], and two fingers zoom and move the photo. [brush] is how large the finger paints, in dp. */
 @Composable
-fun HealView(photo: Opened, edit: Edit, zoom: Zoom, brush: Float, busy: List<Heal>, description: String, onPaint: (List<Spot>, Float) -> Unit, modifier: Modifier = Modifier) {
+fun HealView(
+    photo: Opened, edit: Edit, zoom: Zoom, brush: Float, busy: List<Heal>, description: String, onPaint: (List<Spot>, Float) -> Unit, modifier: Modifier = Modifier, mark: Color = Color(0x99FF3B6B),
+) {
     // Border and text would only be in the way.
     val plain = Edit(edit.shape, edit.tone)
     val latest by rememberUpdatedState(plain)
@@ -240,7 +260,6 @@ fun HealView(photo: Opened, edit: Edit, zoom: Zoom, brush: Float, busy: List<Hea
         ) {
             val a = area(this.size, 8.dp.toPx())
             drawIntoCanvas { draw(it.nativeCanvas, small, plain, a) }
-            val mark = Color(0x99FF3B6B)
             fun stroke(points: List<Offset>, width: Float) {
                 if (points.size == 1) drawCircle(mark, width / 2, points[0])
                 else drawPath(Path().apply { moveTo(points[0].x, points[0].y); points.drop(1).forEach { lineTo(it.x, it.y) } }, mark, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))

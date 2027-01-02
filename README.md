@@ -4,7 +4,7 @@
 
 A free, open-source photo editor for Android, part of [Plainwright](https://plainwright.app): everyday apps with no ads, no paywalls and no account.
 
-> **Status: in development, version 0.1.0, the first test release.** The signed APK is on the [Releases](https://github.com/Plainwright/photowright/releases) page. Your work on a home page, healing spots, filters, light and colour, cropping, text, borders, collages, and saving or sharing in any size work. The features below are the plan and may change before release.
+> **Status: in development, version 0.2.0.** Signed APKs are on the [Releases](https://github.com/Plainwright/photowright/releases) page. Your work on a home page, removing things, cutting out a person or a thing, filters, light and colour, cropping, text, borders, collages, and saving or sharing in any size work. The features below are the plan and may change before release.
 > To hear when it's out, join the list at [plainwright.app](https://plainwright.app/#join).
 
 PhotoWright is a photo editor for everyday edits: crop, fix, retouch, cut out and add text. Every tool is free and exports have no watermark.
@@ -15,8 +15,8 @@ It's an alternative to apps like Photoshop Express, Picsart.
 
 - Crop, rotate and straighten
 - Brightness, contrast and colour
-- Spot healing to remove small marks
-- Background removal that runs on the phone
+- Remove: takes away spots, wires and whole things, and fills in what was behind them
+- Cut out a person or a thing on the phone, and change the background
 - Text, stickers and frames
 - Collages from several photos
 - Export at full size with no watermark
@@ -31,7 +31,15 @@ Android 9 or newer.
 
 ## Build it yourself
 
-You need JDK 17 and the Android SDK (Android Studio includes both).
+You need JDK 17, the Android SDK (Android Studio includes both), the Android NDK, and [Rust](https://rustup.rs) 1.95 or newer for the part that
+works on pixels:
+
+```
+rustup target add aarch64-linux-android armv7-linux-androideabi
+```
+
+Set `ANDROID_NDK_HOME` to the folder the NDK is in, or `PW_NDK` in your `~/.gradle/gradle.properties`. With `-PPW_ABIS=arm64-v8a` only the version for
+64-bit phones is built, which is quicker.
 The shared Plainwright code lives in the `common/` folder as a git submodule, so clone with `--recursive`:
 
 ```

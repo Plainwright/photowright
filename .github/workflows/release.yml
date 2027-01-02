@@ -55,6 +55,8 @@ jobs:
           fi
           printf '%s' "$PW_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "PW_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+      - name: Get Rust ready to build for phones
+        run: rustup update stable && rustup target add aarch64-linux-android armv7-linux-androideabi
       - name: Test, lint and build the release APK
         env:
           PW_KEYSTORE_PASS: ${{ secrets.PW_KEYSTORE_PASS }}
