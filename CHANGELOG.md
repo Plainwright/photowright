@@ -3,7 +3,7 @@
 Everything added, changed or removed in PhotoWright, newest first.
 Versions follow major.minor.patch.
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2027-01-02
 
 ### Added
 - **Cut out.** Paint roughly over a person or a thing, and its edge is found for you. Make the background see-through, blurred, grey or any of
