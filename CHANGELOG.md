@@ -10,6 +10,7 @@ Versions follow major.minor.patch.
   15 colours. If something is missing or too much, paint over that part with Keep or Leave out.
 
 ### Changed
+- **A new About page** with the real icons of the Plainwright apps, Open for the ones on your phone, What's new, and Report a problem.
 - **Heal is now Remove,** and takes away much more: also large things in front of a pattern, such as bricks or grass. It works out what was behind
   them, where it used to cover them with one other piece of the photo. Photos you healed with 0.1.0 stay as they are.
 - This part is written in Rust. The saved photo gets the same as you saw on the screen, with detail for its full size.
